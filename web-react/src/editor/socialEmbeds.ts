@@ -56,6 +56,10 @@ const provider = (name: string, hosts: string[], heightInNote: number) => EmbedI
   // The built URL is the iframe's src; there is no oEmbed JSON to fetch (all
   // three gate theirs behind an app token).
   useOEmbedUrlDirectly: true,
+  // 0.27 re-checks the iframe src before showing it, by default with `match`,
+  // which a plugin URL never passes. The src is ours, so it must be the one we built.
+  validateIframeUrl: (iframeUrl: string, originalUrl?: string) =>
+    !!originalUrl && iframeUrl === socialEmbedUrl(originalUrl),
   options: {
     widthInSurface: 520,
     heightInSurface: heightInNote,
