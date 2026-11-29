@@ -612,8 +612,11 @@ affine-callout[data-mn-panel='success'] { --mn-panel-hue: var(--mn-panel-hue-suc
 affine-callout[data-mn-panel='warning'] { --mn-panel-hue: var(--mn-panel-hue-warning); }
 affine-callout[data-mn-panel='error'] { --mn-panel-hue: var(--mn-panel-hue-error); }
 
-affine-callout .affine-callout-block-container {
-  background-color: color-mix(in srgb, var(--mn-panel-hue) var(--table-tint), var(--canvas));
+/* BlockSuite 0.27 gives the container only a generated class and paints its
+ * background inline (backgroundColorName), so it is found by position and the
+ * colour needs !important to win over the inline style. */
+affine-callout > .affine-block-component > div {
+  background-color: color-mix(in srgb, var(--mn-panel-hue) var(--table-tint), var(--canvas)) !important;
   /* The accent bar is what makes it read as a panel rather than as a long
    * highlight: the wash alone is too quiet at 12% over white. */
   border-left: 3px solid color-mix(in srgb, var(--mn-panel-hue) 65%, var(--canvas));
@@ -624,8 +627,8 @@ affine-callout .affine-callout-block-container {
 /* The emoji sits on the first line of the first paragraph, not floating below
  * it — upstream nudges it down by 14px to clear a heading that our panels do
  * not have. */
-affine-callout .affine-callout-emoji-container {
-  margin-top: 2px;
+affine-callout > .affine-block-component > div > div[contenteditable='false'] {
+  margin-top: 2px !important;
 }
 
 affine-image[data-mn-align='left'] affine-page-image,
@@ -1773,12 +1776,13 @@ html.mn-suggesting affine-drag-handle-widget,
 html.mn-suggesting affine-keyboard-toolbar,
 html.mn-suggesting affine-code-toolbar,
 html.mn-suggesting latex-editor-menu,
-html.mn-suggesting affine-emoji-menu {
+html.mn-suggesting affine-emoji-menu,
+html.mn-suggesting icon-picker-wrapper {
   display: none !important;
 }
 /* Ruling R11b: a to-do's tick and a callout's icon are direct edits. */
 html.mn-suggesting .affine-list-block__todo-prefix,
-html.mn-suggesting .affine-callout-emoji {
+html.mn-suggesting affine-callout > .affine-block-component > div > div[contenteditable='false'] {
   pointer-events: none !important;
 }
 
