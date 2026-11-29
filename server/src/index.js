@@ -3025,7 +3025,9 @@ app.get('/api/docs/:id/versions/:vid/state', requireUser, wrap(async (req, res) 
   if (!v.rows[0]) return res.status(404).json({ error: 'version not found' });
   // A snapshot never changes, so it is safe to cache hard in the browser.
   res.set('Cache-Control', 'private, max-age=31536000, immutable');
-  res.type('application/octet-stream').send(Buffer.from(v.rows[0].state));
+  // A 0.22 snapshot stores callout emoji as prop:emoji, which the 0.27 preview
+  // ignores (every icon shows as 💡); upgrade it the way a restore does.
+  res.type('application/octet-stream').send(Buffer.from(stateWithCalloutIcons(v.rows[0].state)));
 }));
 
 // What changed in a version: by default against the version saved just before
