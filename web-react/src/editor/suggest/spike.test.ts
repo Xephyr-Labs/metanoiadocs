@@ -18,6 +18,7 @@ import { LinkInlineSpecExtension } from '@blocksuite/affine/inlines/link';
 import { ReferenceInlineSpecExtension } from '@blocksuite/affine/inlines/reference';
 import { FootNoteInlineSpecExtension } from '@blocksuite/affine/inlines/footnote';
 import { MentionInlineSpecExtension } from '@blocksuite/affine/inlines/mention';
+import { CommentInlineSpecExtension } from '@blocksuite/affine/inlines/comment';
 import { type BaseTextAttributes, Text } from '@blocksuite/affine/store';
 import { TestWorkspace } from '@blocksuite/affine/store/test';
 import { getTestStoreManager } from '@blocksuite/integration-test/store';
@@ -35,7 +36,7 @@ function inlineManager() {
   const di = new Container();
   const exts: { setup: (di: never) => void }[] = [
     ...InlineSpecExtensions, LatexInlineSpecExtension, LinkInlineSpecExtension, ReferenceInlineSpecExtension,
-    FootNoteInlineSpecExtension, MentionInlineSpecExtension, DefaultInlineManagerExtension,
+    FootNoteInlineSpecExtension, MentionInlineSpecExtension, CommentInlineSpecExtension, DefaultInlineManagerExtension,
     ...suggestInlineExtensions(),
   ];
   for (const e of exts) e.setup(di as never);

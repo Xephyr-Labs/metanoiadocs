@@ -15,12 +15,13 @@ import { LinkInlineSpecExtension } from '@blocksuite/affine/inlines/link';
 import { ReferenceInlineSpecExtension } from '@blocksuite/affine/inlines/reference';
 import { FootNoteInlineSpecExtension } from '@blocksuite/affine/inlines/footnote';
 import { MentionInlineSpecExtension } from '@blocksuite/affine/inlines/mention';
+import { CommentInlineSpecExtension } from '@blocksuite/affine/inlines/comment';
 import { type BaseTextAttributes, Text } from '@blocksuite/affine/store';
 import { TestWorkspace } from '@blocksuite/affine/store/test';
 import { getTestStoreManager } from '@blocksuite/integration-test/store';
 // BlockSuite's own typing hook, the one that copies the previous run's
 // attributes onto typed text. Not exported by the package, so by path.
-import { onVBeforeinput, onVCompositionEnd } from '../../../node_modules/@blocksuite/affine-rich-text/src/hooks';
+import { onVBeforeinput, onVCompositionEnd } from '../../../node_modules/@blocksuite/affine-rich-text/dist/hooks.js';
 import { suggestInlineExtensions } from './inlineSpec';
 import { listSuggestions } from './model';
 import { addSuggestedBlock, applyInput, attachSuggestingInput, blockSuiteBinds, type Ed, patchHooks, refusedKey, removeOwnAddedBlock, SUGGESTING_CLASS, suggestableIn, suggestReplacement } from './suggestingInput';
@@ -35,7 +36,7 @@ function inlineManager() {
   const di = new Container();
   const exts: { setup: (di: never) => void }[] = [
     ...InlineSpecExtensions, LatexInlineSpecExtension, LinkInlineSpecExtension, ReferenceInlineSpecExtension,
-    FootNoteInlineSpecExtension, MentionInlineSpecExtension, DefaultInlineManagerExtension,
+    FootNoteInlineSpecExtension, MentionInlineSpecExtension, CommentInlineSpecExtension, DefaultInlineManagerExtension,
     ...suggestInlineExtensions(),
   ];
   for (const e of exts) e.setup(di as never);
