@@ -58,7 +58,8 @@ function fixImports(dir) {
       }
       return m;
     });
-    if (out !== src) writeFileSync(p, out);
+    const noMap = out.replace(/\n\/\/# sourceMappingURL=\S+\s*$/, '\n');
+    if (noMap !== src) writeFileSync(p, noMap);
   }
 }
 
@@ -69,7 +70,8 @@ for (const dir of findPkgs(root)) {
   const stage = join(out, '_stage', pkg.name.replace('/', '__'));
   rmSync(stage, { recursive: true, force: true });
   mkdirSync(stage, { recursive: true });
-  cpSync(join(dir, 'dist'), join(stage, 'dist'), { recursive: true, filter: (s) => !s.includes('__tests__') });
+  // No .map files: they point at src/, which is not shipped.
+  cpSync(join(dir, 'dist'), join(stage, 'dist'), { recursive: true, filter: (s) => !s.includes('__tests__') && !s.endsWith('.map') });
   fixImports(join(stage, 'dist'));
   if (pkg.exports) pkg.exports = Object.fromEntries(Object.entries(pkg.exports).map(([k, v]) => [k, toDist(v)]));
   for (const f of ['dependencies', 'peerDependencies', 'optionalDependencies'])
