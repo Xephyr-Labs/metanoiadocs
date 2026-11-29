@@ -478,7 +478,7 @@ function makeBlock(blocks, desc, resolveLink, pending) {
   if (desc.flavour === 'affine:divider') {
     // nothing else
   } else if (desc.flavour === 'affine:callout') {
-    b.set('prop:emoji', desc.emoji);
+    b.set('prop:icon', emojiIcon(desc.emoji));
     b.set('prop:text', new Y.Text());
     if (desc.panel) b.set('prop:mnPanel', desc.panel);
     // `b` is not in the doc yet, so read back through it would be undefined.
@@ -998,7 +998,7 @@ export function blocksToMarkdown(blocks, rootIds, opts = {}) {
         const panel = b.get('prop:mnPanel');
         const marker = PANEL_EMOJI[panel]
           ? `> [!${panel.toUpperCase()}]`
-          : `> [!CALLOUT${b.get('prop:emoji') ? ` ${b.get('prop:emoji')}` : ''}]`;
+          : `> [!CALLOUT${calloutEmoji(b) ? ` ${calloutEmoji(b)}` : ''}]`;
         parts.push({ text: [marker, ...(body ? body.split('\n') : [])].map((l, i) => (i && l ? `> ${l}` : i ? '>' : l)).join('\n') });
         return;
       }
@@ -1196,7 +1196,7 @@ export function copyTree(from, to, id) {
 // width, xywh, textAlign, meta:*…) — those are only builder defaults in the
 // scratch doc and must survive an edit. prop:order is set by renumberLists.
 const CONTENT_PROPS = new Set(['prop:text', 'prop:type', 'prop:checked', 'prop:language', 'prop:mnSize',
-  'prop:mnPanel', 'prop:sourceId', 'prop:name', 'prop:latex', 'prop:url', 'prop:emoji']);
+  'prop:mnPanel', 'prop:sourceId', 'prop:name', 'prop:latex', 'prop:url', 'prop:icon']);
 // Markdown carries a caption only for images, bookmarks and embeds; a code
 // block's caption is editor-only and the builder's '' would wipe it.
 const captioned = (fl) => fl === 'affine:image' || fl === 'affine:bookmark' || /^affine:embed-/.test(fl || '');
@@ -1214,6 +1214,7 @@ function editInPlace(old, neu) {
     if (!isContent(k, fl)) continue;
     const cur = old.get(k);
     if (v instanceof Y.Text && cur instanceof Y.Text) syncText(cur, v);
+    else if (v instanceof Y.Map && cur instanceof Y.Map && JSON.stringify(v.toJSON()) === JSON.stringify(cur.toJSON())) continue;
     else if (v instanceof Y.AbstractType || cur !== v) old.set(k, cloneValue(v));
   }
   for (const k of [...old.keys()]) if (isContent(k, fl) && !neu.has(k)) old.delete(k);
@@ -1447,6 +1448,49 @@ export function stateWithValidTableKeys(state) {
   const doc = new Y.Doc();
   Y.applyUpdate(doc, new Uint8Array(state));
   return fixTableOrderKeys(doc) ? Buffer.from(Y.encodeStateAsUpdate(doc)) : state;
+}
+
+// ── Callout icons ───────────────────────────────────────────────────────────
+// BlockSuite 0.22 kept a callout's emoji as `prop:emoji` (a string). 0.27 reads
+// only `prop:icon`, a Y.Map { type: 'emoji', unicode }, and shows its default
+// 💡 for a callout without one — so every older panel would lose its icon.
+
+function emojiIcon(unicode) {
+  const m = new Y.Map();
+  m.set('type', 'emoji');
+  m.set('unicode', unicode);
+  return m;
+}
+
+/** A callout block's emoji, from 0.27's `prop:icon` or 0.22's `prop:emoji`. */
+export function calloutEmoji(b) {
+  const icon = b.get('prop:icon');
+  const unicode = icon instanceof Y.Map ? icon.get('unicode') : icon?.unicode;
+  return unicode || b.get('prop:emoji') || '';
+}
+
+/** Move every 0.22 callout's `prop:emoji` into `prop:icon`. Returns how many
+ *  changed; safe to run again (an upgraded callout has no `prop:emoji`). */
+export function upgradeCallouts(doc) {
+  let fixed = 0;
+  doc.transact(() => {
+    for (const [, b] of doc.getMap('blocks')) {
+      if (!(b instanceof Y.Map) || b.get('sys:flavour') !== 'affine:callout' || !b.has('prop:emoji')) continue;
+      const emoji = b.get('prop:emoji');
+      if (!b.has('prop:icon') && typeof emoji === 'string' && emoji) b.set('prop:icon', emojiIcon(emoji));
+      b.delete('prop:emoji');
+      fixed++;
+    }
+  });
+  return fixed;
+}
+
+/** A stored state with its callouts upgraded (see above); the same bytes back
+ *  when there was nothing to change. */
+export function stateWithCalloutIcons(state) {
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, new Uint8Array(state));
+  return upgradeCallouts(doc) ? Buffer.from(Y.encodeStateAsUpdate(doc)) : state;
 }
 
 // ── Slides ──────────────────────────────────────────────────────────────────

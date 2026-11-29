@@ -5,7 +5,66 @@
 // on the next boot) and is logged, never fatal: the app works without it.
 import * as Y from 'yjs';
 import { defaultSpaceId } from './db.js';
-import { fixTableOrderKeys, stateWithValidTableKeys } from './blocks.js';
+import { fixTableOrderKeys, stateWithCalloutIcons, stateWithValidTableKeys, upgradeCallouts } from './blocks.js';
+
+// Apply `fix(doc)` (returns how many things it changed) to every stored page,
+// one locked transaction each.
+async function repairEachPage(pool, label, fix) {
+  const { rows } = await pool.query(
+    `SELECT s.doc_id FROM doc_states s JOIN docs d ON d.id = s.doc_id`,
+  );
+  let docs = 0, items = 0, failed = 0;
+  for (const { doc_id: docId } of rows) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const cur = await client.query('SELECT state FROM doc_states WHERE doc_id = $1 FOR UPDATE', [docId]);
+      if (!cur.rows[0]) { await client.query('ROLLBACK'); continue; }
+      const doc = new Y.Doc();
+      Y.applyUpdate(doc, new Uint8Array(cur.rows[0].state));
+      const n = fix(doc);
+      if (!n) { await client.query('ROLLBACK'); continue; }
+      // The page's updated_at is left alone: a repair is not an edit, and
+      // bumping it would float every page with a table to "just edited".
+      await client.query('UPDATE doc_states SET state = $2 WHERE doc_id = $1',
+        [docId, Buffer.from(Y.encodeStateAsUpdate(doc))]);
+      await client.query('COMMIT');
+      docs++; items += n;
+    } catch (err) {
+      // One page that cannot be read or written must not stop the rest
+      // (nor hold every later boot up re-reading them all): it is logged
+      // and left as it was, and the integrity scan reports what remains.
+      await client.query('ROLLBACK').catch(() => {});
+      failed++;
+      console.error(`[migrate] ${label}: page ${docId} skipped:`, err.message);
+    } finally {
+      client.release();
+    }
+  }
+  return { docs, items, failed };
+}
+
+// The same over open Suggesting-mode drafts, base and draft alike: mended on
+// one side only, every change would read as an edit in the review.
+async function repairEachDraft(pool, label, fixState) {
+  const { rows } = await pool.query(`SELECT id FROM doc_suggestions WHERE status = 'draft'`);
+  let fixed = 0, failed = 0;
+  for (const { id } of rows) {
+    try {
+      const r = (await pool.query('SELECT base_state, state FROM doc_suggestions WHERE id = $1', [id])).rows[0];
+      if (!r) continue;
+      const base = fixState(r.base_state);
+      const state = fixState(r.state);
+      if (base === r.base_state && state === r.state) continue;
+      await pool.query('UPDATE doc_suggestions SET base_state = $2, state = $3 WHERE id = $1', [id, base, state]);
+      fixed++;
+    } catch (err) {
+      failed++;
+      console.error(`[migrate] ${label}: draft ${id} skipped:`, err.message);
+    }
+  }
+  return `${fixed} draft(s)${failed ? `, ${failed} skipped` : ''}`;
+}
 
 const MIGRATIONS = [
   {
@@ -13,63 +72,28 @@ const MIGRATIONS = [
     // new row or column next to some rows (see validOrderKey in blocks.js).
     name: '2026-10-table-order-keys',
     async run(pool) {
-      const { rows } = await pool.query(
-        `SELECT s.doc_id FROM doc_states s JOIN docs d ON d.id = s.doc_id`,
-      );
-      let docs = 0, tables = 0, failed = 0;
-      for (const { doc_id: docId } of rows) {
-        const client = await pool.connect();
-        try {
-          await client.query('BEGIN');
-          const cur = await client.query('SELECT state FROM doc_states WHERE doc_id = $1 FOR UPDATE', [docId]);
-          if (!cur.rows[0]) { await client.query('ROLLBACK'); continue; }
-          const doc = new Y.Doc();
-          Y.applyUpdate(doc, new Uint8Array(cur.rows[0].state));
-          const n = fixTableOrderKeys(doc);
-          if (!n) { await client.query('ROLLBACK'); continue; }
-          // The page's updated_at is left alone: a repair is not an edit, and
-          // bumping it would float every page with a table to "just edited".
-          await client.query('UPDATE doc_states SET state = $2 WHERE doc_id = $1',
-            [docId, Buffer.from(Y.encodeStateAsUpdate(doc))]);
-          await client.query('COMMIT');
-          docs++; tables += n;
-        } catch (err) {
-          // One page that cannot be read or written must not stop the rest
-          // (nor hold every later boot up re-reading them all): it is logged
-          // and left as it was, and the integrity scan reports what remains.
-          await client.query('ROLLBACK').catch(() => {});
-          failed++;
-          console.error(`[migrate] table keys: page ${docId} skipped:`, err.message);
-        } finally {
-          client.release();
-        }
-      }
-      return `${tables} table(s) in ${docs} page(s)${failed ? `, ${failed} page(s) skipped` : ''}`;
+      const { docs, items, failed } = await repairEachPage(pool, 'table keys', fixTableOrderKeys);
+      return `${items} table(s) in ${docs} page(s)${failed ? `, ${failed} page(s) skipped` : ''}`;
     },
   },
   {
     // The same for open Suggesting-mode drafts, base and draft alike: mended
     // on one side only, every table would read as changed in the review.
     name: '2026-10-table-order-keys-drafts',
+    run: (pool) => repairEachDraft(pool, 'table keys', stateWithValidTableKeys),
+  },
+  {
+    // BlockSuite 0.27 reads a callout's icon from prop:icon only; 0.22 kept it
+    // in prop:emoji, so every older panel would show the default 💡.
+    name: '2026-11-callout-icons',
     async run(pool) {
-      const { rows } = await pool.query(`SELECT id FROM doc_suggestions WHERE status = 'draft'`);
-      let fixed = 0, failed = 0;
-      for (const { id } of rows) {
-        try {
-          const r = (await pool.query('SELECT base_state, state FROM doc_suggestions WHERE id = $1', [id])).rows[0];
-          if (!r) continue;
-          const base = stateWithValidTableKeys(r.base_state);
-          const state = stateWithValidTableKeys(r.state);
-          if (base === r.base_state && state === r.state) continue;
-          await pool.query('UPDATE doc_suggestions SET base_state = $2, state = $3 WHERE id = $1', [id, base, state]);
-          fixed++;
-        } catch (err) {
-          failed++;
-          console.error(`[migrate] table keys: draft ${id} skipped:`, err.message);
-        }
-      }
-      return `${fixed} draft(s)${failed ? `, ${failed} skipped` : ''}`;
+      const { docs, items, failed } = await repairEachPage(pool, 'callout icons', upgradeCallouts);
+      return `${items} callout(s) in ${docs} page(s)${failed ? `, ${failed} page(s) skipped` : ''}`;
     },
+  },
+  {
+    name: '2026-11-callout-icons-drafts',
+    run: (pool) => repairEachDraft(pool, 'callout icons', stateWithCalloutIcons),
   },
   {
     // Spaces arrive: everything that exists moves into General, and everyone

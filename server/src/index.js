@@ -44,7 +44,7 @@ import { baseMime } from './media.js';
 import { commentInput } from './comment-input.js';
 import { deleteUnusedAudio } from './blob-cleanup.js';
 import { docCommentRecipients } from './comment-recipients.js';
-import { buildDocState, appendMarkdownToDoc, appendPageReference, extractText, extractBlocks, docToMarkdown, fixTableOrderKeys, stateWithValidTableKeys, linkResolver, linkLabeler, pageLinksOf, lossyBlocks, buildDeckState, addSlideToDoc, updateSlideInDoc, listSlides, looseCanvasMarkdown, blockAfter, AnchorError } from './blocks.js';
+import { buildDocState, appendMarkdownToDoc, appendPageReference, extractText, extractBlocks, docToMarkdown, fixTableOrderKeys, stateWithValidTableKeys, upgradeCallouts, stateWithCalloutIcons, linkResolver, linkLabeler, pageLinksOf, lossyBlocks, buildDeckState, addSlideToDoc, updateSlideInDoc, listSlides, looseCanvasMarkdown, blockAfter, AnchorError } from './blocks.js';
 import { rewriteDoc } from './restore.js';
 import { registerCalendarRoutes } from './calendar.js';
 import { registerCalendarWriteRoutes } from './calendar-write.js';
@@ -3153,8 +3153,10 @@ app.post('/api/docs/:id/versions/:vid/restore-in-place', requireUser, wrap(async
   try {
     rewriteDoc(target, v.rows[0].state);
     // A version from before the table repair brings its broken order keys
-    // back with it (data-migrations.js); mend them on the way in.
+    // back with it (data-migrations.js); mend them on the way in. The same
+    // for 0.22 callouts' prop:emoji (upgradeCallouts).
     fixTableOrderKeys(target);
+    upgradeCallouts(target);
   } catch (e) {
     await pool.query('DELETE FROM doc_versions WHERE id = $1', [undoId]);
     return res.status(400).json({ error: e.message || 'could not restore that version' });
@@ -3204,7 +3206,7 @@ app.post('/api/docs/:id/versions/:vid/restore', requireUser, async (req, res) =>
     await client.query('BEGIN');
     // The copy sits beside its source, in the same space.
     // An old version keeps the table keys the boot repair fixed; mend them.
-    const state = stateWithValidTableKeys(v.rows[0].state);
+    const state = stateWithCalloutIcons(stateWithValidTableKeys(v.rows[0].state));
     // Its pending suggestions come with it, so Home's To review lists the copy.
     await client.query(`INSERT INTO docs (id, title, created_by, space_id, pending_suggestions) VALUES ($1, $2, $3, $4, coalesce($5::jsonb, '[]'))`,
       [newId, title, req.user.id, src.rows[0]?.space_id || await defaultSpaceId(client), pendingJson(state)]);

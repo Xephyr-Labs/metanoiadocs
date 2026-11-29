@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as Y from 'yjs';
-import { appendMarkdownToDoc, blobVideo, replaceBodyKeepingIds, parseMarkdown, appendPageReference, buildDocState, collectMarkdownLinks, docToMarkdown, extractText, fixTableOrderKeys, validOrderKey } from './blocks.js';
+import { appendMarkdownToDoc, blobVideo, replaceBodyKeepingIds, parseMarkdown, appendPageReference, buildDocState, collectMarkdownLinks, docToMarkdown, extractText, fixTableOrderKeys, validOrderKey, calloutEmoji, upgradeCallouts, stateWithCalloutIcons } from './blocks.js';
 
 // The editor's own key generator, when the web app's dependencies are installed
 // alongside — the real proof that a table built here takes new rows.
@@ -359,13 +359,35 @@ test('a plain callout round-trips as plain, keeping its emoji', () => {
   Y.applyUpdate(doc, buildDocState('T', '> [!NOTE]\n> body'));
   const callout = [...doc.getMap('blocks').values()].find((b) => b.get('sys:flavour') === 'affine:callout');
   // What the editor leaves after "Neutral": no panel type, the reader's emoji.
-  doc.transact(() => { callout.delete('prop:mnPanel'); callout.set('prop:emoji', '💡'); });
+  doc.transact(() => { callout.delete('prop:mnPanel'); callout.get('prop:icon').set('unicode', '💡'); });
   const md = docToMarkdown(Y.encodeStateAsUpdate(doc)).markdown;
   assert.equal(md, '> [!CALLOUT 💡]\n> body');
   const back = blocksIn(buildDocState('T', md)).find((b) => b.get('sys:flavour') === 'affine:callout');
   assert.equal(back.get('prop:mnPanel'), undefined);
-  assert.equal(back.get('prop:emoji'), '💡');
+  assert.deepEqual(back.get('prop:icon').toJSON(), { type: 'emoji', unicode: '💡' });
+  assert.equal(back.has('prop:emoji'), false);
   assert.equal(docToMarkdown(buildDocState('T', md)).markdown, md);
+});
+
+test('a BlockSuite 0.22 callout (prop:emoji) reads, and upgrades to prop:icon once', () => {
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, buildDocState('T', '> [!CALLOUT 🦆]\n> body\n\n> [!WARNING]\n> careful'));
+  const callouts = [...doc.getMap('blocks').values()].filter((b) => b.get('sys:flavour') === 'affine:callout');
+  // Turn both back into what 0.22 stored.
+  doc.transact(() => { for (const c of callouts) { c.set('prop:emoji', c.get('prop:icon').get('unicode')); c.delete('prop:icon'); } });
+  const old = Buffer.from(Y.encodeStateAsUpdate(doc));
+  assert.equal(calloutEmoji(callouts[0]), '🦆');
+  assert.match(docToMarkdown(old).markdown, /\[!CALLOUT 🦆\]/);
+
+  assert.equal(upgradeCallouts(doc), 2);
+  assert.deepEqual(callouts.map((c) => c.get('prop:icon').toJSON()), [{ type: 'emoji', unicode: '🦆' }, { type: 'emoji', unicode: '⚠️' }]);
+  assert.equal(callouts.some((c) => c.has('prop:emoji')), false);
+  assert.equal(upgradeCallouts(doc), 0, 'safe to run again');
+
+  const fixed = stateWithCalloutIcons(old);
+  assert.notEqual(fixed, old);
+  assert.equal(stateWithCalloutIcons(fixed), fixed, 'same bytes when nothing to change');
+  assert.equal(docToMarkdown(fixed).markdown, docToMarkdown(old).markdown);
 });
 
 /** A doc whose blocks map lists an edgeless-only note before the page's body note. */

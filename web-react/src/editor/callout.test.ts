@@ -7,7 +7,7 @@ const fakeCallout = (props: Record<string, unknown> = {}, emoji = '😀') => {
   return {
     id: 'c1',
     flavour: 'affine:callout',
-    props: { emoji },
+    props: { icon: { type: 'emoji', unicode: emoji } },
     yBlock: {
       get: (k: string) => map.get(k),
       set: (k: string, v: unknown) => void map.set(k, v),
@@ -43,7 +43,7 @@ describe('callout panels', () => {
   it('swaps an icon it set itself', () => {
     const store = fakeStore();
     setPanel(fakeCallout({}, 'ℹ️'), store, 'success');
-    expect(store.writes).toEqual([{ emoji: '✅' }]);
+    expect(store.writes).toEqual([{ icon: { type: 'emoji', unicode: '✅' } }]);
   });
 
   it('writes colour and icon in one store transaction, so one undo reverts both', () => {
@@ -59,6 +59,12 @@ describe('callout panels', () => {
     model.yBlock.set = (k, v) => { log.push(`colour:${inTxn}`); set(k, v); };
     setPanel(model, store, 'warning');
     expect(log).toEqual(['capture', 'colour:true', 'emoji:true', 'txn']);
+  });
+
+  it('swaps the 0.27 default 💡 too', () => {
+    const store = fakeStore();
+    setPanel(fakeCallout({}, '💡'), store, 'info');
+    expect(store.writes).toEqual([{ icon: { type: 'emoji', unicode: 'ℹ️' } }]);
   });
 
   it('leaves an icon the reader picked alone', () => {
