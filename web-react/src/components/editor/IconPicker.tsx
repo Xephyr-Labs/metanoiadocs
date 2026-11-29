@@ -142,35 +142,50 @@ export function IconPicker({ icon, onPick, trigger, label = 'Change page icon', 
         {trigger ?? <PageIcon icon={icon} size={18} />}
       </button>
       {open && (
-        <div className="scrollarea absolute left-0 top-8 z-40 max-h-[340px] w-[312px] overflow-y-auto rounded-lg border border-line bg-canvas p-2 shadow-pop">
-          {onReset && (
-            <button
-              type="button"
-              onClick={() => { onReset.run(); setOpen(false); }}
-              className="mb-1 flex h-7 w-full items-center rounded px-1.5 text-sm text-muted hover:bg-hover hover:text-ink"
-            >
-              {onReset.label}
-            </button>
-          )}
-          {GROUPS.map((g) => (
-            <div key={g.name}>
-              <div className="px-1 pb-1 pt-2 text-2xs font-medium text-faint first:pt-0.5">{g.name}</div>
-              <div className="grid grid-cols-9 gap-0.5">
-                {g.emojis.map((e) => (
-                  <button
-                    key={e}
-                    type="button"
-                    onClick={() => { onPick(e); setOpen(false); }}
-                    className="flex h-7 w-7 items-center justify-center rounded text-md hover:bg-hover"
-                  >
-                    {e}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+        <EmojiGrid
+          className="absolute left-0 top-8 z-40"
+          onPick={(e) => { onPick(e); setOpen(false); }}
+          onReset={onReset && { label: onReset.label, run: () => { onReset.run(); setOpen(false); } }}
+        />
       )}
+    </div>
+  );
+}
+
+/** The grouped grid on its own: also the picker behind a callout's emoji. */
+export function EmojiGrid({ onPick, onReset, className = '' }: {
+  onPick: (emoji: string) => void;
+  onReset?: { label: string; run: () => void };
+  className?: string;
+}) {
+  return (
+    <div className={`scrollarea max-h-[340px] w-[312px] overflow-y-auto rounded-lg border border-line bg-canvas p-2 shadow-pop ${className}`}>
+      {onReset && (
+        <button
+          type="button"
+          onClick={onReset.run}
+          className="mb-1 flex h-7 w-full items-center rounded px-1.5 text-sm text-muted hover:bg-hover hover:text-ink"
+        >
+          {onReset.label}
+        </button>
+      )}
+      {GROUPS.map((g) => (
+        <div key={g.name}>
+          <div className="px-1 pb-1 pt-2 text-2xs font-medium text-faint first:pt-0.5">{g.name}</div>
+          <div className="grid grid-cols-9 gap-0.5">
+            {g.emojis.map((e) => (
+              <button
+                key={e}
+                type="button"
+                onClick={() => onPick(e)}
+                className="flex h-7 w-7 items-center justify-center rounded text-md hover:bg-hover"
+              >
+                {e}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

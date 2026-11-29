@@ -24,6 +24,7 @@ import { isInsideBlockByFlavour } from '@blocksuite/affine/shared/utils';
 import { BlockFlavourIdentifier } from '@blocksuite/affine/std';
 import { SlashMenuConfigExtension, type SlashMenuConfig } from '@blocksuite/affine-widget-slash-menu';
 import { html } from 'lit';
+import { calloutIconPickerExtension } from './calloutIconPicker';
 
 export type PanelType = 'info' | 'note' | 'success' | 'warning' | 'error';
 
@@ -200,8 +201,16 @@ export function calloutExtensions() {
   return [
     ToolbarModuleExtension({
       id: BlockFlavourIdentifier('custom:affine:callout'),
-      config: { actions: [{ id: 'a.metanoia-panel', content }] },
+      config: {
+        actions: [
+          { id: 'a.metanoia-panel', content },
+          // 0.27's background palette: merged by id with the built-in one and
+          // hidden. The panel type owns the tint, so the palette changed nothing.
+          { id: 'style', when: false },
+        ],
+      },
     }),
+    calloutIconPickerExtension,
     SlashMenuConfigExtension('metanoia:callout-panels', panelSlashMenuConfig),
   ];
 }

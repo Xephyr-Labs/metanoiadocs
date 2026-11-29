@@ -368,8 +368,10 @@ describe('Suggesting mode hides the formatting and structure tools (ruling R11)'
 
   it('the to-do checkbox and the callout icon take no clicks (ruling R11b)', () => {
     const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf8');
-    const rule = css.match(new RegExp(`((?:html\\.${SUGGESTING_CLASS} [.a-z_-]+,?\\s*)+)\\{\\s*pointer-events: none !important;`));
+    const rule = css.match(new RegExp(`((?:html\\.${SUGGESTING_CLASS} [^,{]+,?\\s*)+)\\{\\s*pointer-events: none !important;`));
     expect(rule, 'pointer rule').toBeTruthy();
-    for (const sel of ['.affine-list-block__todo-prefix', '.affine-callout-emoji']) expect(rule![1]).toContain(`html.${SUGGESTING_CLASS} ${sel}`);
+    // 0.27 callouts carry generated classes only, so the icon is matched by position.
+    const icon = "affine-callout > .affine-block-component > div > div[contenteditable='false']";
+    for (const sel of ['.affine-list-block__todo-prefix', icon]) expect(rule![1]).toContain(`html.${SUGGESTING_CLASS} ${sel}`);
   });
 });
