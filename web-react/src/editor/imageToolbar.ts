@@ -111,6 +111,12 @@ export function imageToolbarExtensions() {
             },
           },
           ...imageAlignActions(),
+          // 0.27's own align buttons (prop:textAlign), merged by id and hidden:
+          // ours (prop:mnAlign) already hold every saved choice, and two
+          // stored alignments would fight.
+          { id: 'c.1.align-left', when: false },
+          { id: 'c.2.align-center', when: false },
+          { id: 'c.3.align-right', when: false },
         ],
       },
     }),

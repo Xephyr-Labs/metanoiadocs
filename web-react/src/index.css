@@ -639,10 +639,11 @@ affine-image[data-mn-align='right'] affine-page-image,
 affine-image[data-mn-align='right'] .affine-image-container {
   align-items: flex-end;
 }
-affine-image[data-mn-align='left'] affine-block-caption-editor {
+/* The caption is a textarea that BlockSuite centres on the textarea itself. */
+affine-image[data-mn-align='left'] block-caption-editor textarea {
   text-align: left;
 }
-affine-image[data-mn-align='right'] affine-block-caption-editor {
+affine-image[data-mn-align='right'] block-caption-editor textarea {
   text-align: right;
 }
 
