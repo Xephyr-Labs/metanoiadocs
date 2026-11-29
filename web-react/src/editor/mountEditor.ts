@@ -555,9 +555,6 @@ export async function mountEditor(
   editor.doc = store;
   editor.mode = mode;
   store.get(FeatureFlagService).setFlag('enable_advanced_block_visibility', true);
-  // Callout ships switched off upstream. It is the block our Confluence-style
-  // panels are built on, and its slash item is how a plain neutral one is made.
-  store.get(FeatureFlagService).setFlag('enable_callout', true);
   // On a phone the desktop editor bar is hidden (it would eat a tenth of the
   // screen), so formatting lives in BlockSuite's own bar docked above the
   // keyboard — bold, headings, lists, undo — which ships switched off.

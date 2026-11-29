@@ -232,4 +232,7 @@ export default defineConfig({
     ],
     esbuildOptions: { target: 'es2018' },
   },
+  // BlockSuite 0.27 (built from AFFiNE source) and @atlaskit ship extensionless ESM
+  // imports Node can't load; let Vite resolve them in tests as it does in the build.
+  test: { server: { deps: { inline: [/@blocksuite\//, /@atlaskit\//] } } },
 });
