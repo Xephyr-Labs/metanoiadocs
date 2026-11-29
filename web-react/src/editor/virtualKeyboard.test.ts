@@ -7,6 +7,9 @@ describe('createVirtualKeyboardProvider', () => {
 
     expect(provider.visible$.value).toBe(false);
     expect(provider.height$.value).toBe(0);
+    // BlockSuite 0.27's phone toolbar reads both on every render.
+    expect(provider.staticHeight$.value).toBe(0);
+    expect(provider.appTabSafeArea$.value).toBe('0px');
     expect(() => provider.show()).not.toThrow();
     expect(() => provider.hide()).not.toThrow();
     expect(() => provider.dispose()).not.toThrow();

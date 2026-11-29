@@ -11,6 +11,11 @@ interface ViewportLike {
 export interface VirtualKeyboardProvider {
   readonly visible$: ReturnType<typeof signal<boolean>>;
   readonly height$: ReturnType<typeof signal<number>>;
+  /** Last non-zero keyboard height: how tall BlockSuite 0.27 opens its tool
+   *  panel while the keyboard is down. */
+  readonly staticHeight$: ReturnType<typeof signal<number>>;
+  /** Room under the closed panel for an app tab bar; the editor has none. */
+  readonly appTabSafeArea$: ReturnType<typeof signal<string>>;
   show: () => void;
   hide: () => void;
   dispose: () => void;
@@ -67,6 +72,8 @@ export function createKeyboardMeter() {
 export function createVirtualKeyboardProvider(viewport: ViewportLike | null = browserViewport()) {
   const visible$ = signal(false);
   const height$ = signal(0);
+  const staticHeight$ = signal(0);
+  const appTabSafeArea$ = signal('0px');
   const measure = createKeyboardMeter();
 
   const update = () => {
@@ -82,6 +89,7 @@ export function createVirtualKeyboardProvider(viewport: ViewportLike | null = br
     const { height, overlay } = measure(window.innerWidth, window.innerHeight, viewport.height, viewport.offsetTop);
     visible$.value = height > 0;
     height$.value = height;
+    if (height > 0) staticHeight$.value = height;
     // For CSS: how much of the layout the keyboard covers (iOS never shrinks
     // the layout for it), the room the page leaves below its last line.
     document.documentElement.style.setProperty('--kb', `${Math.round(overlay)}px`);
@@ -117,6 +125,8 @@ export function createVirtualKeyboardProvider(viewport: ViewportLike | null = br
   return {
     visible$,
     height$,
+    staticHeight$,
+    appTabSafeArea$,
     show,
     hide,
     dispose: () => {

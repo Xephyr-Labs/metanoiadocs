@@ -15,6 +15,7 @@ import {
   CommunityCanvasTextFonts,
   ThemeExtensionIdentifier,
   VirtualKeyboardProvider,
+  type VirtualKeyboardProviderWithAction,
 } from '@blocksuite/affine/shared/services';
 import { ColorScheme } from '@blocksuite/affine/model';
 import { IS_ANDROID, IS_MOBILE } from '@blocksuite/affine/global/env';
@@ -571,7 +572,9 @@ export async function mountEditor(
     if (themeSignal.value !== s) themeSignal.value = s;
   });
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-  const virtualKeyboard = createVirtualKeyboardProvider();
+  // Typed against BlockSuite's interface: 0.27 added two fields, and a missing
+  // one blanked the phone toolbar without a compile error.
+  const virtualKeyboard: VirtualKeyboardProviderWithAction & { dispose: () => void } = createVirtualKeyboardProvider();
 
   const common = [
     EditorSettingExtension({ setting$: new Signal({}) }),
