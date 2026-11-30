@@ -2,9 +2,10 @@
 //
 // It has to be one: BlockSuite keys toolbar modules by variant in its DI
 // container, and a second `custom:affine:image` module throws
-// DuplicateServiceDefinitionError at mount. So alignment (imageAlign.ts) and
-// the download fix below share this registration, and anything else we add to
-// the image toolbar later belongs here too.
+// DuplicateServiceDefinitionError at mount. So the comment button and the
+// download fix below share this registration, and anything else we add to the
+// image toolbar later belongs here too. Alignment is BlockSuite's own
+// (prop:textAlign); our older prop:mnAlign is migrated on the server.
 //
 // The download override: BlockSuite's own `Download` builds a detached <a>,
 // points it at the block's live object URL and fires a synthetic
@@ -23,7 +24,6 @@ import { ActionPlacement, ToolbarModuleExtension, type ToolbarContext } from '@b
 import { BlockFlavourIdentifier } from '@blocksuite/affine/std';
 import { CommentIcon, DownloadIcon } from '@blocksuite/icons/lit';
 import { commentOnBlock, commentsEnabled } from './comments';
-import { imageAlignActions } from './imageAlign';
 
 interface ImageModelLike {
   id?: string;
@@ -110,7 +110,6 @@ export function imageToolbarExtensions() {
               commentOnBlock(model.id, caption ? `Image: ${caption}` : 'Image');
             },
           },
-          ...imageAlignActions(),
         ],
       },
     }),

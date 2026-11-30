@@ -15,12 +15,13 @@ import { LinkInlineSpecExtension } from '@blocksuite/affine/inlines/link';
 import { ReferenceInlineSpecExtension } from '@blocksuite/affine/inlines/reference';
 import { FootNoteInlineSpecExtension } from '@blocksuite/affine/inlines/footnote';
 import { MentionInlineSpecExtension } from '@blocksuite/affine/inlines/mention';
+import { CommentInlineSpecExtension } from '@blocksuite/affine/inlines/comment';
 import { type BaseTextAttributes, Text } from '@blocksuite/affine/store';
 import { TestWorkspace } from '@blocksuite/affine/store/test';
 import { getTestStoreManager } from '@blocksuite/integration-test/store';
 // BlockSuite's own typing hook, the one that copies the previous run's
 // attributes onto typed text. Not exported by the package, so by path.
-import { onVBeforeinput, onVCompositionEnd } from '../../../node_modules/@blocksuite/affine-rich-text/src/hooks';
+import { onVBeforeinput, onVCompositionEnd } from '../../../node_modules/@blocksuite/affine-rich-text/dist/hooks.js';
 import { suggestInlineExtensions } from './inlineSpec';
 import { listSuggestions } from './model';
 import { addSuggestedBlock, applyInput, attachSuggestingInput, blockSuiteBinds, type Ed, patchHooks, refusedKey, removeOwnAddedBlock, SUGGESTING_CLASS, suggestableIn, suggestReplacement } from './suggestingInput';
@@ -35,7 +36,7 @@ function inlineManager() {
   const di = new Container();
   const exts: { setup: (di: never) => void }[] = [
     ...InlineSpecExtensions, LatexInlineSpecExtension, LinkInlineSpecExtension, ReferenceInlineSpecExtension,
-    FootNoteInlineSpecExtension, MentionInlineSpecExtension, DefaultInlineManagerExtension,
+    FootNoteInlineSpecExtension, MentionInlineSpecExtension, CommentInlineSpecExtension, DefaultInlineManagerExtension,
     ...suggestInlineExtensions(),
   ];
   for (const e of exts) e.setup(di as never);
@@ -367,8 +368,10 @@ describe('Suggesting mode hides the formatting and structure tools (ruling R11)'
 
   it('the to-do checkbox and the callout icon take no clicks (ruling R11b)', () => {
     const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf8');
-    const rule = css.match(new RegExp(`((?:html\\.${SUGGESTING_CLASS} [.a-z_-]+,?\\s*)+)\\{\\s*pointer-events: none !important;`));
+    const rule = css.match(new RegExp(`((?:html\\.${SUGGESTING_CLASS} [^,{]+,?\\s*)+)\\{\\s*pointer-events: none !important;`));
     expect(rule, 'pointer rule').toBeTruthy();
-    for (const sel of ['.affine-list-block__todo-prefix', '.affine-callout-emoji']) expect(rule![1]).toContain(`html.${SUGGESTING_CLASS} ${sel}`);
+    // 0.27 callouts carry generated classes only, so the icon is matched by position.
+    const icon = "affine-callout > .affine-block-component > div > div[contenteditable='false']";
+    for (const sel of ['.affine-list-block__todo-prefix', icon]) expect(rule![1]).toContain(`html.${SUGGESTING_CLASS} ${sel}`);
   });
 });

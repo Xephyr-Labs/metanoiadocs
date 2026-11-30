@@ -8,6 +8,9 @@ import { mountEditor } from './mountEditor';
 import { keepGrammarlyOut } from './noGrammarly';
 import type { CommentRows } from './comments';
 import type { LinkTarget } from './pageLinks';
+// BlockSuite's latex block renders with KaTeX but ships none of its CSS; without
+// it the hidden MathML copy shows as plain text under every equation.
+import 'katex/dist/katex.min.css';
 
 export interface EditorProps {
   docId: string;

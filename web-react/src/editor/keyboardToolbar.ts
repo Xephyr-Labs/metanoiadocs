@@ -6,7 +6,7 @@
 // Notion's and Google Docs' bars have them. So the "Aa" level is flattened into
 // the bar: insert (+), turn-into (Aa), the styles, then BlockSuite's own items
 // (image, undo/redo, indent, lists, …) — the bar scrolls sideways.
-import { getTextStyle } from '@blocksuite/affine/inlines/preset';
+import { getTextAttributes } from '@blocksuite/affine/inlines/preset';
 import { caretTextStyle } from './caretTextStyle';
 import {
   defaultKeyboardToolbarConfig,
@@ -36,8 +36,8 @@ function textStyleOf(std: { command: { exec: (c: unknown) => unknown } }) {
   if (shared?.std !== std) {
     // The caret's own line when it can (caretTextStyle.ts), else the page-wide look-up.
     const fast = caretTextStyle(std as never);
-    const [, ctx] = fast ? [true, { textStyle: fast }] : std.command.exec(getTextStyle) as [unknown, { textStyle?: Record<string, unknown> }];
-    shared = { std, style: ctx?.textStyle ?? null };
+    const [, ctx] = fast ? [true, { textAttributes: fast }] : std.command.exec(getTextAttributes) as [unknown, { textAttributes?: Record<string, unknown> }];
+    shared = { std, style: ctx?.textAttributes ?? null };
     // All the buttons render in one synchronous pass; the next render looks
     // again, so a style changed in between is never shown stale.
     queueMicrotask(() => { shared = null; });

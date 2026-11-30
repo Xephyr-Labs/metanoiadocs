@@ -4,6 +4,8 @@
 FROM node:22-alpine AS web
 WORKDIR /web
 COPY web-react/package.json web-react/package-lock.json ./
+# BlockSuite is installed from tarballs in the repo (file:vendor/... deps).
+COPY web-react/vendor ./vendor
 RUN npm ci --no-audit --no-fund
 COPY web-react/ ./
 RUN npm run build

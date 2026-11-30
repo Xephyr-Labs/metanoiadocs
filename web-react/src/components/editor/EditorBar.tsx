@@ -8,7 +8,7 @@ import { useWorkspace } from '../../store/workspace';
 import * as DM from '@radix-ui/react-dropdown-menu';
 import { updateBlockType } from '@blocksuite/affine/blocks/note';
 import { toggleLink } from '@blocksuite/affine/inlines/link';
-import { getTextStyle, toggleBold, toggleCode, toggleItalic, toggleStrike } from '@blocksuite/affine/inlines/preset';
+import { getTextAttributes, toggleBold, toggleCode, toggleItalic, toggleStrike } from '@blocksuite/affine/inlines/preset';
 import { caretTextStyle } from '../../editor/caretTextStyle';
 import {
   AArrowDown, AArrowUp, ALargeSmall, AlignHorizontalDistributeCenter, AlignHorizontalJustifyCenter, AlignHorizontalJustifyEnd,
@@ -175,8 +175,8 @@ export function EditorBar({ editor, mode, design, onMode, fullWidth, onFullWidth
             // The caret's own line when it can (caretTextStyle.ts): asking
             // the whole page on every keystroke slowed typing in long pages.
             const fast = caretTextStyle(s as never);
-            const [, ctx] = fast ? [true, { textStyle: fast }] : s.command.chain().pipe(getTextStyle).run();
-            setMarks(same({ ...(ctx?.textStyle ?? {}) }));
+            const [, ctx] = fast ? [true, { textAttributes: fast }] : s.command.chain().pipe(getTextAttributes).run();
+            setMarks(same({ ...(ctx?.textAttributes ?? {}) }));
           } catch { setMarks(same({})); }
         }
         setSize(selectionSize(s));

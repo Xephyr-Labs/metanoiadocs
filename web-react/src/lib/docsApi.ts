@@ -667,7 +667,9 @@ export const docsApi = {
     req(`/docs/${id}/versions/${vid}/diff?against=${against}`),
   /** A snapshot's raw Yjs state — the History view renders it as the real page. */
   versionState: async (id: string, vid: string): Promise<Uint8Array> => {
-    const res = await fetch(`/api/docs/${id}/versions/${vid}/state`, { credentials: 'include' });
+    // ?icons: a new URL, so browsers drop snapshots cached (immutable) before
+    // the server started upgrading 0.22 callout icons in them.
+    const res = await fetch(`/api/docs/${id}/versions/${vid}/state?icons`, { credentials: 'include' });
     if (!res.ok) throw new Error(`Could not load that version (${res.status})`);
     return new Uint8Array(await res.arrayBuffer());
   },

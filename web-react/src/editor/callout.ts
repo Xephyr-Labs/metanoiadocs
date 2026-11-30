@@ -6,8 +6,7 @@
 // change. A Confluence panel is that block plus a type: info, note, success,
 // warning, error, each with its own tint and icon.
 //
-// Same two-piece shape as imageAlign.ts, for the same reason — neither piece
-// forks BlockSuite:
+// Two pieces, neither of which forks BlockSuite:
 //
 //   · Storage. The type goes onto the block's Y.Map as `prop:mnPanel`. Block
 //     props are read back generically, so it survives a reload and syncs to
@@ -24,6 +23,7 @@ import { isInsideBlockByFlavour } from '@blocksuite/affine/shared/utils';
 import { BlockFlavourIdentifier } from '@blocksuite/affine/std';
 import { SlashMenuConfigExtension, type SlashMenuConfig } from '@blocksuite/affine-widget-slash-menu';
 import { html } from 'lit';
+import { calloutIconPickerExtension } from './calloutIconPicker';
 
 export type PanelType = 'info' | 'note' | 'success' | 'warning' | 'error';
 
@@ -38,10 +38,13 @@ const PANELS: { type: PanelType; label: string; emoji: string }[] = [
   { type: 'error', label: 'Error', emoji: '❌' },
 ];
 
-// BlockSuite's own default, and every icon we set ourselves. Switching type
-// replaces the icon only while it is still one of these — an emoji the reader
-// picked from the emoji menu is theirs, and survives a recolour.
-const OURS = new Set(['😀', ...PANELS.map((p) => p.emoji)]);
+// BlockSuite's own default (💡 since 0.27, 😀 before), and every icon we set
+// ourselves. Switching type replaces the icon only while it is still one of
+// these — an emoji the reader picked from the emoji menu is theirs, and
+// survives a recolour.
+const NEUTRAL = '💡';
+const OURS = new Set(['😀', NEUTRAL, ...PANELS.map((p) => p.emoji)]);
+const emojiIcon = (unicode: string) => ({ type: 'emoji', unicode });
 
 const isPanel = (v: unknown): v is PanelType => PANELS.some((p) => p.type === v);
 
@@ -55,7 +58,7 @@ interface CalloutModelLike {
   flavour: string;
   yBlock?: YBlockLike;
   children?: CalloutModelLike[];
-  props?: { emoji?: string };
+  props?: { icon?: { type?: string; unicode?: string } };
 }
 interface StoreLike {
   updateBlock(model: unknown, props: Record<string, unknown>): void;
@@ -84,10 +87,10 @@ export function setPanel(model: CalloutModelLike, store: StoreLike, type: PanelT
     // explicitly set back to neutral are the same block.
     if (type === null) yBlock.delete(PROP);
     else yBlock.set(PROP, type);
-    const emoji = model.props?.emoji ?? '';
-    if (OURS.has(emoji)) {
+    const icon = model.props?.icon;
+    if (!icon || (icon.type === 'emoji' && OURS.has(icon.unicode ?? ''))) {
       try {
-        store.updateBlock(model, { emoji: PANELS.find((p) => p.type === type)?.emoji ?? '😀' });
+        store.updateBlock(model, { icon: emojiIcon(PANELS.find((p) => p.type === type)?.emoji ?? NEUTRAL) });
       } catch { /* schema said no; the colour still applied */ }
     }
   });
@@ -117,8 +120,8 @@ function insertPanel(std: SlashStd, model: CalloutModelLike, type: PanelType) {
   if (!parent) return;
   const index = (parent.children ?? []).findIndex((c) => c.id === model.id);
   if (index === -1) return;
-  const emoji = PANELS.find((p) => p.type === type)?.emoji ?? '😀';
-  const calloutId = store.addBlock('affine:callout', { emoji }, parent, index + 1);
+  const icon = emojiIcon(PANELS.find((p) => p.type === type)?.emoji ?? NEUTRAL);
+  const calloutId = store.addBlock('affine:callout', { icon }, parent, index + 1);
   if (!calloutId) return;
   const paragraphId = store.addBlock('affine:paragraph', {}, calloutId);
   // addBlock puts the model in the tree straight away, so the Y.Map is there to
@@ -197,8 +200,16 @@ export function calloutExtensions() {
   return [
     ToolbarModuleExtension({
       id: BlockFlavourIdentifier('custom:affine:callout'),
-      config: { actions: [{ id: 'a.metanoia-panel', content }] },
+      config: {
+        actions: [
+          { id: 'a.metanoia-panel', content },
+          // 0.27's background palette: merged by id with the built-in one and
+          // hidden. The panel type owns the tint, so the palette changed nothing.
+          { id: 'style', when: false },
+        ],
+      },
     }),
+    calloutIconPickerExtension,
     SlashMenuConfigExtension('metanoia:callout-panels', panelSlashMenuConfig),
   ];
 }

@@ -15,6 +15,7 @@ import {
   CommunityCanvasTextFonts,
   ThemeExtensionIdentifier,
   VirtualKeyboardProvider,
+  type VirtualKeyboardProviderWithAction,
 } from '@blocksuite/affine/shared/services';
 import { ColorScheme } from '@blocksuite/affine/model';
 import { IS_ANDROID, IS_MOBILE } from '@blocksuite/affine/global/env';
@@ -40,7 +41,6 @@ import { missingDocMetas } from './docMetas';
 import { blockLinkExtensions } from './blockLinks';
 import { socialEmbedExtensions } from './socialEmbeds';
 import { attachNoLinkedDocShortcut, dropDatabaseRowDoc, dropNewDocSlashItem, noLinkedDocConvertCanvasExtension } from './noLinkedDocConvert';
-import { attachImageAlign } from './imageAlign';
 import { attachBlockGaps, NO_DIRECT_ATTR } from './blockGaps';
 import { attachTableFormat } from './tableFormat';
 import { attachTableDrag } from './tableDrag';
@@ -555,9 +555,6 @@ export async function mountEditor(
   editor.doc = store;
   editor.mode = mode;
   store.get(FeatureFlagService).setFlag('enable_advanced_block_visibility', true);
-  // Callout ships switched off upstream. It is the block our Confluence-style
-  // panels are built on, and its slash item is how a plain neutral one is made.
-  store.get(FeatureFlagService).setFlag('enable_callout', true);
   // On a phone the desktop editor bar is hidden (it would eat a tenth of the
   // screen), so formatting lives in BlockSuite's own bar docked above the
   // keyboard — bold, headings, lists, undo — which ships switched off.
@@ -574,7 +571,9 @@ export async function mountEditor(
     if (themeSignal.value !== s) themeSignal.value = s;
   });
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-  const virtualKeyboard = createVirtualKeyboardProvider();
+  // Typed against BlockSuite's interface: 0.27 added two fields, and a missing
+  // one blanked the phone toolbar without a compile error.
+  const virtualKeyboard: VirtualKeyboardProviderWithAction & { dispose: () => void } = createVirtualKeyboardProvider();
 
   const common = [
     EditorSettingExtension({ setting$: new Signal({}) }),
@@ -700,13 +699,6 @@ export async function mountEditor(
   const detachLinkedDocMenu = share || snapshot || !pages
     ? null
     : attachLinkedDocMenu(editor, { pages: livePages!, currentId: docId });
-
-  // Paint each image's stored alignment onto the DOM (see imageAlign.ts).
-  const detachImageAlign = attachImageAlign({
-    store: store as unknown as Parameters<typeof attachImageAlign>[0]['store'],
-    root: editor,
-    onChange: (cb) => { doc.spaceDoc.on('update', cb); return () => doc.spaceDoc.off('update', cb); },
-  });
 
   // Side-drop a block to make columns, plus the sweep that keeps a row from
   // stranding an empty column (see columns/columns-dnd.ts).
@@ -864,7 +856,6 @@ export async function mountEditor(
       try { detachRefClicks?.(); } catch { /* noop */ }
       try { detachLinkSearch?.(); } catch { /* noop */ }
       try { detachLinkedDocMenu?.(); } catch { /* noop */ }
-      try { detachImageAlign(); } catch { /* noop */ }
       try { detachColumns(); } catch { /* noop */ }
       try { detachBlockGaps(); } catch { /* noop */ }
       try { detachNoLinkedDoc(); } catch { /* noop */ }

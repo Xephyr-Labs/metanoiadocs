@@ -24,6 +24,11 @@ This product includes software developed by the BlockSuite project
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 
+The BlockSuite packages are built from the `blocksuite/` directory of the AFFiNE
+monorepo (https://github.com/toeverything/AFFiNE) at the commit named in
+web-react/vendor/blocksuite/SOURCE, and are shipped as tarballs in
+web-react/vendor/blocksuite/. Every one of them declares the MIT License.
+
 NOT INCLUDED: no code from AFFiNE's `packages/backend/**` (AFFiNE Enterprise
 Edition licensed) is used, derived from, or linked by this project. The server
 in this repository is original work. "AFFiNE" is a trademark of its owner and

@@ -27,11 +27,14 @@ export interface Suggestion {
   via?: 'ai';
 }
 
-const schema = z
-  .object({ id: z.string(), kind: z.enum(['ins', 'del']), by: z.string(), at: z.number(), via: z.literal('ai').optional() })
-  .optional()
-  .nullable()
-  .catch(undefined);
+// Since BlockSuite 0.27 a spec's schema is the object of its own keys, not the value alone.
+const schema = z.object({
+  mnSugg: z
+    .object({ id: z.string(), kind: z.enum(['ins', 'del']), by: z.string(), at: z.number(), via: z.literal('ai').optional() })
+    .optional()
+    .nullable()
+    .catch(undefined),
+});
 
 type Manager = InlineManager<AffineTextAttributes>;
 type Provider = { get: <T>(id: unknown) => T };

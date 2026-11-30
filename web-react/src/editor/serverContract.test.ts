@@ -14,7 +14,7 @@ import { AffineSchemas } from '@blocksuite/affine/schemas';
 import { buildDocState } from '../../../server/src/blocks.js';
 
 // Props this app adds on top of BlockSuite's, read back by our own painters.
-const OWN_PROPS = new Set(['mnSize', 'mnPanel', 'mnAlign']);
+const OWN_PROPS = new Set(['mnSize', 'mnPanel']);
 const PARAGRAPH_TYPES = new Set(['text', 'quote', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
 const LIST_TYPES = new Set(['bulleted', 'numbered', 'todo', 'toggle']);
 const MARKS = new Set(['bold', 'italic', 'underline', 'strike', 'code', 'link', 'color', 'background', 'reference', 'latex']);
