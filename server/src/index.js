@@ -44,7 +44,7 @@ import { baseMime } from './media.js';
 import { commentInput } from './comment-input.js';
 import { deleteUnusedAudio } from './blob-cleanup.js';
 import { docCommentRecipients } from './comment-recipients.js';
-import { buildDocState, appendMarkdownToDoc, appendPageReference, extractText, extractBlocks, docToMarkdown, fixTableOrderKeys, stateWithValidTableKeys, upgradeCallouts, stateWithCalloutIcons, linkResolver, linkLabeler, pageLinksOf, lossyBlocks, buildDeckState, addSlideToDoc, updateSlideInDoc, listSlides, looseCanvasMarkdown, blockAfter, AnchorError } from './blocks.js';
+import { buildDocState, appendMarkdownToDoc, appendPageReference, extractText, extractBlocks, docToMarkdown, fixTableOrderKeys, stateWithValidTableKeys, upgradeLegacyBlocks, stateWithLegacyBlocks, linkResolver, linkLabeler, pageLinksOf, lossyBlocks, buildDeckState, addSlideToDoc, updateSlideInDoc, listSlides, looseCanvasMarkdown, blockAfter, AnchorError } from './blocks.js';
 import { rewriteDoc } from './restore.js';
 import { registerCalendarRoutes } from './calendar.js';
 import { registerCalendarWriteRoutes } from './calendar-write.js';
@@ -3025,9 +3025,9 @@ app.get('/api/docs/:id/versions/:vid/state', requireUser, wrap(async (req, res) 
   if (!v.rows[0]) return res.status(404).json({ error: 'version not found' });
   // A snapshot never changes, so it is safe to cache hard in the browser.
   res.set('Cache-Control', 'private, max-age=31536000, immutable');
-  // A 0.22 snapshot stores callout emoji as prop:emoji, which the 0.27 preview
-  // ignores (every icon shows as 💡); upgrade it the way a restore does.
-  res.type('application/octet-stream').send(Buffer.from(stateWithCalloutIcons(v.rows[0].state)));
+  // A 0.22 snapshot stores callout emoji as prop:emoji and image alignment as
+  // prop:mnAlign, which the 0.27 preview ignores; upgrade it the way a restore does.
+  res.type('application/octet-stream').send(Buffer.from(stateWithLegacyBlocks(v.rows[0].state)));
 }));
 
 // What changed in a version: by default against the version saved just before
@@ -3156,9 +3156,9 @@ app.post('/api/docs/:id/versions/:vid/restore-in-place', requireUser, wrap(async
     rewriteDoc(target, v.rows[0].state);
     // A version from before the table repair brings its broken order keys
     // back with it (data-migrations.js); mend them on the way in. The same
-    // for 0.22 callouts' prop:emoji (upgradeCallouts).
+    // for 0.22 callouts' prop:emoji and images' prop:mnAlign (upgradeLegacyBlocks).
     fixTableOrderKeys(target);
-    upgradeCallouts(target);
+    upgradeLegacyBlocks(target);
   } catch (e) {
     await pool.query('DELETE FROM doc_versions WHERE id = $1', [undoId]);
     return res.status(400).json({ error: e.message || 'could not restore that version' });
@@ -3208,7 +3208,7 @@ app.post('/api/docs/:id/versions/:vid/restore', requireUser, async (req, res) =>
     await client.query('BEGIN');
     // The copy sits beside its source, in the same space.
     // An old version keeps the table keys the boot repair fixed; mend them.
-    const state = stateWithCalloutIcons(stateWithValidTableKeys(v.rows[0].state));
+    const state = stateWithLegacyBlocks(stateWithValidTableKeys(v.rows[0].state));
     // Its pending suggestions come with it, so Home's To review lists the copy.
     await client.query(`INSERT INTO docs (id, title, created_by, space_id, pending_suggestions) VALUES ($1, $2, $3, $4, coalesce($5::jsonb, '[]'))`,
       [newId, title, req.user.id, src.rows[0]?.space_id || await defaultSpaceId(client), pendingJson(state)]);

@@ -5,8 +5,8 @@
 // more. Headings keep their own scale; this is a size for body lines only
 // (paragraphs, quotes, list items).
 //
-// BlockSuite's paragraph has no size, so this takes the shape callout.ts and
-// imageAlign.ts already use, neither of which forks BlockSuite:
+// BlockSuite's paragraph has no size, so this takes the shape callout.ts
+// already uses, neither piece of which forks BlockSuite:
 //
 //   · Storage. `prop:mnSize` on the block's Y.Map — read back generically, so
 //     it survives a reload, syncs to everyone and is in the version history.

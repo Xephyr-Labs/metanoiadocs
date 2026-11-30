@@ -5,7 +5,7 @@
 // on the next boot) and is logged, never fatal: the app works without it.
 import * as Y from 'yjs';
 import { defaultSpaceId } from './db.js';
-import { fixTableOrderKeys, stateWithCalloutIcons, stateWithValidTableKeys, upgradeCallouts } from './blocks.js';
+import { fixTableOrderKeys, stateWithLegacyBlocks, stateWithValidTableKeys, upgradeCallouts, upgradeImageAlign } from './blocks.js';
 
 // Apply `fix(doc)` (returns how many things it changed) to every stored page,
 // one locked transaction each.
@@ -93,7 +93,20 @@ const MIGRATIONS = [
   },
   {
     name: '2026-11-callout-icons-drafts',
-    run: (pool) => repairEachDraft(pool, 'callout icons', stateWithCalloutIcons),
+    run: (pool) => repairEachDraft(pool, 'callout icons', stateWithLegacyBlocks),
+  },
+  {
+    // 0.27 aligns an image from prop:textAlign; ours was prop:mnAlign, written
+    // before 0.27 had alignment. Moved so the native toolbar buttons own it.
+    name: '2026-11-image-align',
+    async run(pool) {
+      const { docs, items, failed } = await repairEachPage(pool, 'image align', upgradeImageAlign);
+      return `${items} image(s) in ${docs} page(s)${failed ? `, ${failed} page(s) skipped` : ''}`;
+    },
+  },
+  {
+    name: '2026-11-image-align-drafts',
+    run: (pool) => repairEachDraft(pool, 'image align', stateWithLegacyBlocks),
   },
   {
     // Spaces arrive: everything that exists moves into General, and everyone

@@ -593,11 +593,6 @@ affine-editor-container * {
   border-color: inherit;
 }
 
-/* Image alignment (see editor/imageAlign.ts for where the attribute comes
- * from). BlockSuite centres every image with `align-items: center` on
- * affine-page-image; the attribute selector outranks that without needing
- * !important, and the caption follows the image rather than staying centred
- * under a left-aligned picture. */
 /* Confluence-style panels. BlockSuite's callout block paints one hardcoded grey
  * from a token we don't ship, and its model has no colour — so the type is
  * stored as a data attribute (editor/callout.ts) and everything below hangs off
@@ -631,19 +626,14 @@ affine-callout > .affine-block-component > div > div[contenteditable='false'] {
   margin-top: 2px !important;
 }
 
-affine-image[data-mn-align='left'] affine-page-image,
-affine-image[data-mn-align='left'] .affine-image-container {
-  align-items: flex-start;
-}
-affine-image[data-mn-align='right'] affine-page-image,
-affine-image[data-mn-align='right'] .affine-image-container {
-  align-items: flex-end;
-}
-/* The caption is a textarea that BlockSuite centres on the textarea itself. */
-affine-image[data-mn-align='left'] block-caption-editor textarea {
+/* Image captions follow the image. BlockSuite 0.27 aligns the picture from
+ * prop:textAlign, painted inline on affine-page-image, but leaves the caption
+ * (a textarea, centred on itself) in the middle. The caption editor is the
+ * container's next sibling, so the check stays inside one image block. */
+.affine-image-container:has(> affine-page-image[style*='flex-start']) + block-caption-editor textarea {
   text-align: left;
 }
-affine-image[data-mn-align='right'] block-caption-editor textarea {
+.affine-image-container:has(> affine-page-image[style*='flex-end']) + block-caption-editor textarea {
   text-align: right;
 }
 

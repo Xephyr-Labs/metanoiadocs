@@ -41,7 +41,6 @@ import { missingDocMetas } from './docMetas';
 import { blockLinkExtensions } from './blockLinks';
 import { socialEmbedExtensions } from './socialEmbeds';
 import { attachNoLinkedDocShortcut, dropDatabaseRowDoc, dropNewDocSlashItem, noLinkedDocConvertCanvasExtension } from './noLinkedDocConvert';
-import { attachImageAlign } from './imageAlign';
 import { attachBlockGaps, NO_DIRECT_ATTR } from './blockGaps';
 import { attachTableFormat } from './tableFormat';
 import { attachTableDrag } from './tableDrag';
@@ -701,13 +700,6 @@ export async function mountEditor(
     ? null
     : attachLinkedDocMenu(editor, { pages: livePages!, currentId: docId });
 
-  // Paint each image's stored alignment onto the DOM (see imageAlign.ts).
-  const detachImageAlign = attachImageAlign({
-    store: store as unknown as Parameters<typeof attachImageAlign>[0]['store'],
-    root: editor,
-    onChange: (cb) => { doc.spaceDoc.on('update', cb); return () => doc.spaceDoc.off('update', cb); },
-  });
-
   // Side-drop a block to make columns, plus the sweep that keeps a row from
   // stranding an empty column (see columns/columns-dnd.ts).
   // Not for a suggester: its drops and sweeps are direct writes the server refuses.
@@ -864,7 +856,6 @@ export async function mountEditor(
       try { detachRefClicks?.(); } catch { /* noop */ }
       try { detachLinkSearch?.(); } catch { /* noop */ }
       try { detachLinkedDocMenu?.(); } catch { /* noop */ }
-      try { detachImageAlign(); } catch { /* noop */ }
       try { detachColumns(); } catch { /* noop */ }
       try { detachBlockGaps(); } catch { /* noop */ }
       try { detachNoLinkedDoc(); } catch { /* noop */ }

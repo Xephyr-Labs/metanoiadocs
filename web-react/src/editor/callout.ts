@@ -6,8 +6,7 @@
 // change. A Confluence panel is that block plus a type: info, note, success,
 // warning, error, each with its own tint and icon.
 //
-// Same two-piece shape as imageAlign.ts, for the same reason — neither piece
-// forks BlockSuite:
+// Two pieces, neither of which forks BlockSuite:
 //
 //   · Storage. The type goes onto the block's Y.Map as `prop:mnPanel`. Block
 //     props are read back generically, so it survives a reload and syncs to

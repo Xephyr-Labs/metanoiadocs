@@ -1485,12 +1485,35 @@ export function upgradeCallouts(doc) {
   return fixed;
 }
 
-/** A stored state with its callouts upgraded (see above); the same bytes back
- *  when there was nothing to change. */
-export function stateWithCalloutIcons(state) {
+/** Move every image's `prop:mnAlign` (our alignment, before BlockSuite 0.27
+ *  had one) into 0.27's own `prop:textAlign`. Returns how many changed; safe
+ *  to run again. A missing mnAlign meant centre, as a missing textAlign does. */
+export function upgradeImageAlign(doc) {
+  let fixed = 0;
+  doc.transact(() => {
+    for (const [, b] of doc.getMap('blocks')) {
+      if (!(b instanceof Y.Map) || b.get('sys:flavour') !== 'affine:image' || !b.has('prop:mnAlign')) continue;
+      const align = b.get('prop:mnAlign');
+      if (!b.has('prop:textAlign') && (align === 'left' || align === 'right')) b.set('prop:textAlign', align);
+      b.delete('prop:mnAlign');
+      fixed++;
+    }
+  });
+  return fixed;
+}
+
+/** Every 0.22-era block prop moved to its 0.27 home (callout icons, image
+ *  alignment). Returns how many blocks changed. */
+export function upgradeLegacyBlocks(doc) {
+  return upgradeCallouts(doc) + upgradeImageAlign(doc);
+}
+
+/** A stored state with its legacy blocks upgraded (see above); the same bytes
+ *  back when there was nothing to change. */
+export function stateWithLegacyBlocks(state) {
   const doc = new Y.Doc();
   Y.applyUpdate(doc, new Uint8Array(state));
-  return upgradeCallouts(doc) ? Buffer.from(Y.encodeStateAsUpdate(doc)) : state;
+  return upgradeLegacyBlocks(doc) ? Buffer.from(Y.encodeStateAsUpdate(doc)) : state;
 }
 
 // ── Slides ──────────────────────────────────────────────────────────────────

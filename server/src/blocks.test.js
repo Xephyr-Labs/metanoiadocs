@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as Y from 'yjs';
-import { appendMarkdownToDoc, blobVideo, replaceBodyKeepingIds, parseMarkdown, appendPageReference, buildDocState, collectMarkdownLinks, docToMarkdown, extractText, fixTableOrderKeys, validOrderKey, calloutEmoji, upgradeCallouts, stateWithCalloutIcons } from './blocks.js';
+import { appendMarkdownToDoc, blobVideo, replaceBodyKeepingIds, parseMarkdown, appendPageReference, buildDocState, collectMarkdownLinks, docToMarkdown, extractText, fixTableOrderKeys, validOrderKey, calloutEmoji, upgradeCallouts, upgradeImageAlign, stateWithLegacyBlocks } from './blocks.js';
 
 // The editor's own key generator, when the web app's dependencies are installed
 // alongside — the real proof that a table built here takes new rows.
@@ -384,10 +384,36 @@ test('a BlockSuite 0.22 callout (prop:emoji) reads, and upgrades to prop:icon on
   assert.equal(callouts.some((c) => c.has('prop:emoji')), false);
   assert.equal(upgradeCallouts(doc), 0, 'safe to run again');
 
-  const fixed = stateWithCalloutIcons(old);
+  const fixed = stateWithLegacyBlocks(old);
   assert.notEqual(fixed, old);
-  assert.equal(stateWithCalloutIcons(fixed), fixed, 'same bytes when nothing to change');
+  assert.equal(stateWithLegacyBlocks(fixed), fixed, 'same bytes when nothing to change');
   assert.equal(docToMarkdown(fixed).markdown, docToMarkdown(old).markdown);
+});
+
+test('an image aligned with our prop:mnAlign moves to 0.27 prop:textAlign once', () => {
+  const doc = new Y.Doc();
+  const blocks = doc.getMap('blocks');
+  const image = (id, props) => {
+    const b = new Y.Map();
+    blocks.set(id, b);
+    b.set('sys:flavour', 'affine:image');
+    for (const [k, v] of Object.entries(props)) b.set(k, v);
+    return b;
+  };
+  const left = image('l', { 'prop:mnAlign': 'left' });
+  const right = image('r', { 'prop:mnAlign': 'right' });
+  const centre = image('c', {});
+  const both = image('b', { 'prop:mnAlign': 'left', 'prop:textAlign': 'right' });
+  const old = Buffer.from(Y.encodeStateAsUpdate(doc));
+
+  assert.equal(upgradeImageAlign(doc), 3);
+  assert.deepEqual([left, right, centre, both].map((b) => b.get('prop:textAlign')), ['left', 'right', undefined, 'right']);
+  assert.equal([left, right, both].some((b) => b.has('prop:mnAlign')), false);
+  assert.equal(upgradeImageAlign(doc), 0, 'safe to run again');
+
+  const fixed = stateWithLegacyBlocks(old);
+  assert.notEqual(fixed, old);
+  assert.equal(stateWithLegacyBlocks(fixed), fixed, 'same bytes when nothing to change');
 });
 
 /** A doc whose blocks map lists an edgeless-only note before the page's body note. */
