@@ -369,7 +369,7 @@ test('a plain callout round-trips as plain, keeping its emoji', () => {
   assert.equal(docToMarkdown(buildDocState('T', md)).markdown, md);
 });
 
-test('a BlockSuite 0.22 callout (prop:emoji) reads, and upgrades to prop:icon once', () => {
+test('a BlockSuite 0.22 callout (prop:emoji) reads, and gains prop:icon once', () => {
   const doc = new Y.Doc();
   Y.applyUpdate(doc, buildDocState('T', '> [!CALLOUT 🦆]\n> body\n\n> [!WARNING]\n> careful'));
   const callouts = [...doc.getMap('blocks').values()].filter((b) => b.get('sys:flavour') === 'affine:callout');
@@ -381,7 +381,7 @@ test('a BlockSuite 0.22 callout (prop:emoji) reads, and upgrades to prop:icon on
 
   assert.equal(upgradeCallouts(doc), 2);
   assert.deepEqual(callouts.map((c) => c.get('prop:icon').toJSON()), [{ type: 'emoji', unicode: '🦆' }, { type: 'emoji', unicode: '⚠️' }]);
-  assert.equal(callouts.some((c) => c.has('prop:emoji')), false);
+  assert.deepEqual(callouts.map((c) => c.get('prop:emoji')), ['🦆', '⚠️'], 'kept for a rollback to 0.22');
   assert.equal(upgradeCallouts(doc), 0, 'safe to run again');
 
   const fixed = stateWithLegacyBlocks(old);
@@ -390,7 +390,7 @@ test('a BlockSuite 0.22 callout (prop:emoji) reads, and upgrades to prop:icon on
   assert.equal(docToMarkdown(fixed).markdown, docToMarkdown(old).markdown);
 });
 
-test('an image aligned with our prop:mnAlign moves to 0.27 prop:textAlign once', () => {
+test('an image aligned with our prop:mnAlign gains 0.27 prop:textAlign once', () => {
   const doc = new Y.Doc();
   const blocks = doc.getMap('blocks');
   const image = (id, props) => {
@@ -406,9 +406,9 @@ test('an image aligned with our prop:mnAlign moves to 0.27 prop:textAlign once',
   const both = image('b', { 'prop:mnAlign': 'left', 'prop:textAlign': 'right' });
   const old = Buffer.from(Y.encodeStateAsUpdate(doc));
 
-  assert.equal(upgradeImageAlign(doc), 3);
+  assert.equal(upgradeImageAlign(doc), 2);
   assert.deepEqual([left, right, centre, both].map((b) => b.get('prop:textAlign')), ['left', 'right', undefined, 'right']);
-  assert.equal([left, right, both].some((b) => b.has('prop:mnAlign')), false);
+  assert.deepEqual([left, right, both].map((b) => b.get('prop:mnAlign')), ['left', 'right', 'left'], 'kept for a rollback to 0.22');
   assert.equal(upgradeImageAlign(doc), 0, 'safe to run again');
 
   const fixed = stateWithLegacyBlocks(old);

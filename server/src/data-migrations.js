@@ -97,7 +97,7 @@ const MIGRATIONS = [
   },
   {
     // 0.27 aligns an image from prop:textAlign; ours was prop:mnAlign, written
-    // before 0.27 had alignment. Moved so the native toolbar buttons own it.
+    // before 0.27 had alignment. Copied so the native toolbar buttons own it.
     name: '2026-11-image-align',
     async run(pool) {
       const { docs, items, failed } = await repairEachPage(pool, 'image align', upgradeImageAlign);

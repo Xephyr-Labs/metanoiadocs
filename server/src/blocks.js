@@ -1469,33 +1469,35 @@ export function calloutEmoji(b) {
   return unicode || b.get('prop:emoji') || '';
 }
 
-/** Move every 0.22 callout's `prop:emoji` into `prop:icon`. Returns how many
- *  changed; safe to run again (an upgraded callout has no `prop:emoji`). */
+/** Copy every 0.22 callout's `prop:emoji` into `prop:icon`. Returns how many
+ *  changed; safe to run again (a callout that has `prop:icon` is left alone).
+ *  `prop:emoji` stays, so a rollback to a 0.22 build still shows the icon. */
 export function upgradeCallouts(doc) {
   let fixed = 0;
   doc.transact(() => {
     for (const [, b] of doc.getMap('blocks')) {
-      if (!(b instanceof Y.Map) || b.get('sys:flavour') !== 'affine:callout' || !b.has('prop:emoji')) continue;
+      if (!(b instanceof Y.Map) || b.get('sys:flavour') !== 'affine:callout' || b.has('prop:icon')) continue;
       const emoji = b.get('prop:emoji');
-      if (!b.has('prop:icon') && typeof emoji === 'string' && emoji) b.set('prop:icon', emojiIcon(emoji));
-      b.delete('prop:emoji');
+      if (typeof emoji !== 'string' || !emoji) continue;
+      b.set('prop:icon', emojiIcon(emoji));
       fixed++;
     }
   });
   return fixed;
 }
 
-/** Move every image's `prop:mnAlign` (our alignment, before BlockSuite 0.27
+/** Copy every image's `prop:mnAlign` (our alignment, before BlockSuite 0.27
  *  had one) into 0.27's own `prop:textAlign`. Returns how many changed; safe
- *  to run again. A missing mnAlign meant centre, as a missing textAlign does. */
+ *  to run again. A missing mnAlign meant centre, as a missing textAlign does.
+ *  `prop:mnAlign` stays, so a rollback to a 0.22 build keeps the alignment. */
 export function upgradeImageAlign(doc) {
   let fixed = 0;
   doc.transact(() => {
     for (const [, b] of doc.getMap('blocks')) {
-      if (!(b instanceof Y.Map) || b.get('sys:flavour') !== 'affine:image' || !b.has('prop:mnAlign')) continue;
+      if (!(b instanceof Y.Map) || b.get('sys:flavour') !== 'affine:image' || b.has('prop:textAlign')) continue;
       const align = b.get('prop:mnAlign');
-      if (!b.has('prop:textAlign') && (align === 'left' || align === 'right')) b.set('prop:textAlign', align);
-      b.delete('prop:mnAlign');
+      if (align !== 'left' && align !== 'right') continue;
+      b.set('prop:textAlign', align);
       fixed++;
     }
   });
