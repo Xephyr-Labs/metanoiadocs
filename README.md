@@ -335,6 +335,36 @@ Everything is an environment variable (see [`.env.example`](.env.example)):
 | `AGENT_RUN_STALE_MIN` | `30` | Minutes before a claimed agent run nobody reported on goes back on the queue. |
 | `CALENDAR_TOKEN_KEY` | — | Encrypts people's Google Calendar connections (`openssl rand -base64 32`). Unset keeps the calendar hidden; changing it disconnects everyone. |
 
+## ⬆️ Upgrading
+
+Back up the database, pull the new image, restart:
+
+```bash
+docker compose exec -T db pg_dump -U metanoia -Fc metanoiadocs > backup-$(date +%F).dump
+docker compose pull && docker compose up -d
+```
+
+Building from source instead? `git pull && docker compose up -d --build`.
+
+When an upgrade changes how documents are stored, the server converts them on
+its first boot, before it starts answering requests. Each conversion runs once and
+is recorded in the `data_migrations` table. `docker compose logs server | grep migrate`
+shows what it did. A large workspace takes longer to come up that first time.
+
+Browser tabs that were open during the upgrade pick up the new app on their
+next load.
+
+**The BlockSuite 0.27 editor upgrade** converts two things in every page and draft:
+callout icons (`prop:emoji` → `prop:icon`) and image alignment
+(`prop:mnAlign` → `prop:textAlign`). The old fields are kept. Rolling back to an
+older image therefore still shows icons and alignment, but not changes made after the
+upgrade. To return to exactly the pre-upgrade state, stop the server and restore the dump:
+
+```bash
+docker compose stop server
+docker compose exec -T db pg_restore -U metanoia -d metanoiadocs --clean < backup-YYYY-MM-DD.dump
+```
+
 ## 🧱 Architecture
 
 ```
@@ -348,7 +378,7 @@ Browser ── HTTPS ─┤  Express — REST API  ·  Hocuspocus /sync (Yjs)  �
 
 | Path | What it is |
 |---|---|
-| `web-react/` | React 18 + Vite + TypeScript + Tailwind + Radix; BlockSuite 0.22.4 editor; PWA with a push-capable service worker. |
+| `web-react/` | React 18 + Vite + TypeScript + Tailwind + Radix; BlockSuite 0.27.5 editor, vendored in `web-react/vendor/blocksuite/`; PWA with a push-capable service worker. |
 | `server/` | Express + Postgres + Hocuspocus (Yjs) sync; magic-link/password auth; the intelligence layer (`intelligence.js`), search, exports, notifications and Web Push. |
 | `mcp/` | Stdio MCP server exposing the workspace to AI agents via personal API tokens. The same tools are served over HTTP at `/mcp`. |
 | `mobile/` | The Android app (Capacitor). |
@@ -371,6 +401,15 @@ cd server && npm install && DATABASE_URL=postgres://… npm start   # :8092
 # 3. UI — the Vite dev server proxies /api and /sync to :8092
 cd web-react && npm install && npm run dev                        # :5173
 ```
+
+The editor is [BlockSuite](https://github.com/toeverything/blocksuite), which is
+no longer published to npm after 0.22.4. It is built from a pinned commit of
+AFFiNE's monorepo and committed as tarballs in `web-react/vendor/blocksuite/`,
+so `npm install` needs no registry access for it and every install gets the same
+build. To move to a newer BlockSuite, run
+`web-react/scripts/blocksuite/build.sh <AFFiNE commit>`, then commit the new
+tarballs and `package-lock.json`. The pinned commit is in
+`web-react/vendor/blocksuite/SOURCE`.
 
 Tests: `npm test` in `web-react/` (vitest), `node --test` in `server/` and
 `runner/`, and end-to-end suites in [`e2e/`](e2e/) that run against a throwaway
