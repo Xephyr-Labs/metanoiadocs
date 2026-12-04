@@ -106,6 +106,15 @@ test('a new block marked as my add, typing in it, and deleting it again', () => 
   }));
 });
 
+test('Enter mid-paragraph: the tail marked my del and a new block holding it as my ins, in one update', () => {
+  const s = setup();
+  ok(edit(s, () => {
+    const id = addBlock(s, s.pid, S('sp1', 'add'));
+    txt(s.blocks.get(id)).insert(0, ' world', { mnSugg: S('sp1', 'ins') });
+    txt(s.para).format(5, 6, { mnSugg: S('sp1', 'del') });
+  }));
+});
+
 test('setting and withdrawing my remove mark on a block', () => {
   const s = setup();
   ok(edit(s, () => s.para.set('prop:mnSugg', S('r1', 'remove'))));

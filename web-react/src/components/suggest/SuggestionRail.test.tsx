@@ -5,7 +5,7 @@ import { Text } from '@blocksuite/affine/store';
 import { TestWorkspace } from '@blocksuite/affine/store/test';
 import { getTestStoreManager } from '@blocksuite/integration-test/store';
 import { decide, listSuggestions } from '../../editor/suggest/model';
-import { cardsInline, focusSuggestion, highlightSuggestion, stackCards, stepActive, takeWanted, toCards } from '../../editor/suggest/rail';
+import { cardGutter, cardsInline, focusSuggestion, highlightSuggestion, stackCards, stepActive, takeWanted, toCards } from '../../editor/suggest/rail';
 import { SuggestionRail } from './SuggestionRail';
 
 const S = (id: string, kind: string, by = 'u1') => ({ id, kind, by, at: 1 });
@@ -149,6 +149,26 @@ describe('margin or inline', () => {
     expect(cardsInline({ phone: false, textRight: 1149, areaRight: 1270 })).toBe(true);
     // A phone is inline whatever the numbers say.
     expect(cardsInline({ phone: true, textRight: 100, areaRight: 1000 })).toBe(true);
+  });
+
+  it('pads the page so the cards fit beside the text (cardGutter)', () => {
+    const base = { show: true, phone: false, readingW: 760, fullWidth: false, viewportW: 1470 };
+    // Room right of the text once padded, as the page lays itself out.
+    const roomAfter = (areaW: number, p: number) => (areaW - p - Math.min(areaW - p, 808)) / 2 + 24 + p;
+    // A 1470px laptop with the sidebar open: 218px of margin, short of a card.
+    expect(cardGutter({ ...base, areaW: 1195 })).toBe(256);
+    for (const w of [820, 1000, 1040, 1195, 1270]) {
+      const p = cardGutter({ ...base, areaW: w });
+      expect(p, `width ${w}`).toBeGreaterThan(0);
+      expect(cardsInline({ phone: false, textRight: w - roomAfter(w, p), areaRight: w })).toBe(false);
+    }
+    // Wide enough already, nothing to show, a phone, or a page that would get too narrow.
+    expect(cardGutter({ ...base, areaW: 1600 })).toBe(0);
+    expect(cardGutter({ ...base, areaW: 1195, show: false })).toBe(0);
+    expect(cardGutter({ ...base, areaW: 1195, phone: true })).toBe(0);
+    expect(cardGutter({ ...base, areaW: 800 })).toBe(0);
+    // Full width: the margin is the side padding, 7vw up to 120px.
+    expect(cardGutter({ ...base, fullWidth: true, areaW: 1195 })).toBe(256);
   });
 });
 

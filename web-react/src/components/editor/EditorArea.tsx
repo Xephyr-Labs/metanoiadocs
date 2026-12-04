@@ -25,7 +25,8 @@ import * as prefs from '../../lib/docPrefs';
 import { canDecideSuggestions, useReviewState } from '../../lib/reviewMode';
 import { SuggestingBanner } from '../review/SuggestingBanner';
 import { ReviewView } from '../review/ReviewView';
-import { useSuggestions } from '../../editor/suggest/rail';
+import { cardGutter, useSuggestions } from '../../editor/suggest/rail';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { SUGGESTING_CLASS } from '../../editor/suggest/suggestingInput';
 import { SuggestionBar } from '../suggest/SuggestionBar';
 import { SuggestionLayer } from '../suggest/SuggestionRail';
@@ -95,6 +96,27 @@ export function EditorArea() {
     document.documentElement.classList.toggle(SUGGESTING_CLASS, suggestingNow);
     return () => document.documentElement.classList.remove(SUGGESTING_CLASS);
   }, [suggestingNow]);
+  // Suggestion cards sit in a margin right of the text. Where the window
+  // leaves too little of one, the page is padded on the right to make it —
+  // for the whole Suggesting session, not from the first card on, so the
+  // page doesn't slide sideways under the first thing typed.
+  const phone = useMediaQuery('(max-width: 767px)');
+  const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
+  const [areaW, setAreaW] = useState(0);
+  useEffect(() => {
+    if (!scrollEl) return;
+    const ro = new ResizeObserver(() => setAreaW(scrollEl.clientWidth));
+    ro.observe(scrollEl);
+    return () => ro.disconnect();
+  }, [scrollEl]);
+  const gutter = scrollEl ? cardGutter({
+    show: suggestingNow || sugg.cards.length > 0,
+    phone,
+    areaW,
+    readingW: parseFloat(getComputedStyle(scrollEl).getPropertyValue('--reading-w')) || 760,
+    fullWidth: ws.fullWidth,
+    viewportW: window.innerWidth,
+  }) : 0;
   useEffect(() => {
     if (!editorEl || !pageId || !takeTitleFocus(pageId)) return;
     return focusDocTitle(editorEl);
@@ -218,9 +240,10 @@ export function EditorArea() {
             {/* Outside the scroll area on purpose: the ToC stays put while the
                 document moves under it. */}
             <FloatingToc editor={editorEl} hidden={tocHidden} onFits={setTocFits} />
-            <div className="scrollarea flex-1 overflow-y-auto">
+            <div ref={setScrollEl} className="scrollarea flex-1 overflow-y-auto">
               <motion.div
                 key={page.id}
+                style={gutter ? { paddingRight: gutter } : undefined}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
@@ -258,7 +281,7 @@ export function EditorArea() {
                       positioned either way, and rendering it first put every
                       comment pip ahead of the document in the tab order. */}
                   <CommentMarkers container={markerHost} fullWidth={ws.fullWidth} />
-                  <SuggestionLayer s={sugg} container={markerHost} canDecide={canDecide} fullWidth={ws.fullWidth} />
+                  <SuggestionLayer s={sugg} container={markerHost} area={scrollEl} canDecide={canDecide} fullWidth={ws.fullWidth} />
                   <LinkedPages docId={page.id} refreshKey={refreshKey} fullWidth={ws.fullWidth} onOpen={(id) => ws.select(id)} />
                 </div>
               </motion.div>
