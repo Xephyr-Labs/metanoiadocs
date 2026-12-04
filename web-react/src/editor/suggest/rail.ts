@@ -14,7 +14,7 @@ export interface Card extends SuggestionCard {
 }
 
 export const ACTIVE_HL = 'mn-sugg-active';
-const BLOCK_KINDS = new Set(['add', 'remove', 'type']);
+const BLOCK_KINDS = new Set(['add', 'remove', 'type', 'split']);
 export const isBlockCard = (c: SuggestionCard) => BLOCK_KINDS.has(c.kind);
 
 export function toCards(list: SuggestionCard[], nameOf: (id: string) => string | undefined): Card[] {
@@ -40,6 +40,30 @@ export const CARD_GAP = 16;
  *  right of the text for a card; otherwise they sit in the margin. */
 export function cardsInline({ phone, textRight, areaRight }: { phone: boolean; textRight: number; areaRight: number }): boolean {
   return phone || areaRight - textRight < CARD_W + CARD_GAP;
+}
+
+/** The page's side padding around the reading column (px-6). */
+const COLUMN_PAD = 24;
+/** Narrowest the page may get to make room for the cards; below it they go inline. */
+const MIN_PAGE_W = 560;
+
+/**
+ * How much to pad the page on the right so the cards fit in a margin beside
+ * the text, as in Google Docs, instead of going under each paragraph and
+ * pushing the page down every time one comes or goes. 0 when the margin is
+ * already wide enough, on a phone, or when the page would get too narrow.
+ * With this much padding the room right of the text is always at least a card:
+ * the centred column moves left by half of it, or shrinks into the rest.
+ */
+export function cardGutter({ show, phone, areaW, readingW, fullWidth, viewportW }: {
+  show: boolean; phone: boolean; areaW: number; readingW: number; fullWidth: boolean; viewportW: number;
+}): number {
+  if (!show || phone) return 0;
+  const need = CARD_W + CARD_GAP;
+  const room = fullWidth
+    ? Math.min(120, Math.max(40, viewportW * 0.07))
+    : (areaW - Math.min(areaW, readingW + 2 * COLUMN_PAD)) / 2 + COLUMN_PAD;
+  return room >= need || areaW - need < MIN_PAGE_W ? 0 : need;
 }
 
 /** Tops for cards that want to sit at `top`, pushed down so none overlaps the one above. */

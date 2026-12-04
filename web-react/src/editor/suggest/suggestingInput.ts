@@ -5,8 +5,10 @@
 // Backspace, Delete, cut and typing over a selection mark text {kind 'del'}
 // instead of removing it, except text that is my own pending insertion, which
 // really goes; Enter at the end of a paragraph or list item adds a block marked
-// `prop:mnSugg` {kind 'add'}. Everything else that would change the page from
-// the keyboard (Enter mid-block, Backspace at a block's start, typing across
+// `prop:mnSugg` {kind 'add'} after it, at its start one before it, and in its
+// middle splits it: the rest of the line marked deleted there and added again
+// as the new block's text, all under one id. Everything else that would change
+// the page from the keyboard (Backspace at a block's start, typing across
 // blocks, text inside code/latex/the title) does nothing.
 //
 // Whether it is on or not, no local typing grows a suggestion (ruling R6):
@@ -56,13 +58,13 @@ type Op = { insert: unknown; attributes?: Attrs };
 
 /** The runs of `yText` inside [from, to), clipped to it. */
 function runs(yText: Y.Text, from: number, to: number) {
-  const out: { at: number; len: number; op: Op }[] = [];
+  const out: { at: number; len: number; op: Op; text: string }[] = [];
   let at = 0;
   for (const op of yText.toDelta() as Op[]) {
     const len = typeof op.insert === 'string' ? op.insert.length : 1;
     const s = Math.max(at, from);
     const e = Math.min(at + len, to);
-    if (s < e) out.push({ at: s, len: e - s, op });
+    if (s < e) out.push({ at: s, len: e - s, op, text: typeof op.insert === 'string' ? op.insert.slice(s - at, e - at) : '' });
     at += len;
   }
   return out;
@@ -301,7 +303,7 @@ const blockSugg = (m: BlockModel) => m.yBlock?.get('prop:mnSugg') as { id: strin
  * addition — the same suggestion as `model` when that is my own addition too.
  * Returns its id.
  */
-export function addSuggestedBlock(store: StoreLike, model: BlockModel, me: string): string | null {
+export function addSuggestedBlock(store: StoreLike, model: BlockModel, me: string, { before = false } = {}): string | null {
   const parent = store.getParent(model);
   if (!parent) return null;
   const list = model.flavour === 'affine:list';
@@ -311,10 +313,50 @@ export function addSuggestedBlock(store: StoreLike, model: BlockModel, me: strin
   store.captureSync();
   store.transact(() => {
     // ponytail: always the next sibling; BlockSuite puts it first among the children of an expanded parent.
-    added = store.addBlock(list ? 'affine:list' : 'affine:paragraph', { type: list ? model.props.type : 'text', text: new Text() }, parent, parent.children.indexOf(model) + 1);
+    added = store.addBlock(list ? 'affine:list' : 'affine:paragraph', { type: list ? model.props.type : 'text', text: new Text() }, parent, parent.children.indexOf(model) + (before ? 0 : 1));
     // In the same transaction, so no one ever sees the block unmarked; the
     // store builds its model only after the transaction, hence the Y map.
     (store.doc.spaceDoc.getMap('blocks').get(added) as YBlockLike).set('prop:mnSugg', { id: base.id, kind: 'add', by: me, at: base.at });
+  });
+  return added;
+}
+
+/**
+ * Enter at `at` inside `model`'s text in Suggesting mode: split it. The text
+ * from `at` on is marked deleted here and added again as the text of a new
+ * block after it (same flavour and type, so a heading splits into two
+ * headings), under one suggestion id: accepting it moves the words down,
+ * rejecting it leaves the paragraph whole. My own pending insertions in the
+ * tail move down as they are, keeping their own suggestion. A tail holding
+ * anyone else's suggestion, or my deletion, is left alone (null): moving it
+ * would rewrite a suggestion that is not this one. Returns the new block's id.
+ */
+export function splitSuggestedBlock(store: StoreLike, model: BlockModel, at: number, me: string): string | null {
+  const parent = store.getParent(model);
+  const yText = model.props.text?.yText;
+  if (!parent || !yText || at <= 0 || at >= yText.length) return null;
+  const tail = runs(yText, at, yText.length);
+  const ownIns = (r: (typeof tail)[number]) => r.op.attributes?.mnSugg?.kind === 'ins' && isMine(r.op.attributes.mnSugg, me);
+  if (tail.some((r) => !r.text || (r.op.attributes?.mnSugg && !ownIns(r)))) return null;
+  const list = model.flavour === 'affine:list';
+  const base: Base = { id: newId(), at: Date.now() };
+  let added: string | null = null;
+  store.captureSync();
+  store.transact(() => {
+    added = store.addBlock(model.flavour, { type: model.props.type ?? (list ? 'bulleted' : 'text'), text: new Text() }, parent, parent.children.indexOf(model) + 1);
+    const block = store.doc.spaceDoc.getMap('blocks').get(added) as YBlockLike;
+    block.set('prop:mnSugg', { id: base.id, kind: 'add', by: me, at: base.at });
+    const moved = block.get('prop:text') as Y.Text;
+    let i = 0;
+    for (const r of tail) {
+      moved.insert(i, r.text, ownIns(r) ? r.op.attributes : { ...r.op.attributes, mnSugg: mark(base, 'ins', me) });
+      i += r.text.length;
+    }
+    // Back to front, so each run's index still holds.
+    for (const r of [...tail].reverse()) {
+      if (ownIns(r)) yText.delete(r.at, r.len);
+      else yText.format(r.at, r.len, { mnSugg: mark(base, 'del', me) });
+    }
   });
   return added;
 }
@@ -419,9 +461,17 @@ export function attachSuggestingInput(editorEl: Element, opts: SuggestingOptions
       if (!ready(ed) || !range) return;
       if (e.shiftKey) return caret(ed, applyInput(ed, 'insertLineBreak', null, range, me));
       const b = blockOf(ed, editorEl);
-      if (!b || range.length || range.index !== ed.yText.length || !['affine:paragraph', 'affine:list'].includes(b.model.flavour)) return;
-      const id = addSuggestedBlock(b.std.store, b.model, me);
-      if (id) focusTextModel(b.std as never, id);
+      if (!b || range.length || !['affine:paragraph', 'affine:list'].includes(b.model.flavour)) return;
+      if (range.index === ed.yText.length) {
+        const id = addSuggestedBlock(b.std.store, b.model, me);
+        if (id) focusTextModel(b.std as never, id);
+      } else if (range.index === 0) {
+        // The line moves down under the caret, as Enter at a line's start does.
+        if (addSuggestedBlock(b.std.store, b.model, me, { before: true })) focusTextModel(b.std as never, b.model.id, 0);
+      } else {
+        const id = splitSuggestedBlock(b.std.store, b.model, range.index, me);
+        if (id) focusTextModel(b.std as never, id, 0);
+      }
     } else if (e.key === 'Backspace' || e.key === 'Delete') {
       // Never BlockSuite's keymaps (merging blocks, deleting selected blocks);
       // the beforeinput that follows marks the text.

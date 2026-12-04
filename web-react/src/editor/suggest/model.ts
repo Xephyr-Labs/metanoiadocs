@@ -22,7 +22,7 @@ export interface SuggestionCard {
   blockId: string;
   /** Every block it touches. */
   blockIds: string[];
-  kind: 'insert' | 'delete' | 'replace' | 'add' | 'remove' | 'type';
+  kind: 'insert' | 'delete' | 'replace' | 'add' | 'remove' | 'type' | 'split';
   before: string;
   after: string;
   /** Block suggestions: the block's flavour and type now. */
@@ -115,7 +115,12 @@ export function listSuggestions(store: StoreLike): SuggestionCard[] {
     c.flavour = m.flavour;
     c.type = m.props?.type;
     const here = m.text ? m.text.toString() : '';
-    if (bs.kind === 'add') c.after = here;
+    if (bs.kind === 'add') {
+      c.after = here;
+      // Enter mid-paragraph (splitSuggestedBlock): the tail struck out above,
+      // the same words in the added block below, under one id.
+      if (c.before) c.kind = 'split';
+    }
     else if (bs.kind === 'remove') c.before = here;
     else {
       c.before = bs.from?.type ?? bs.from?.flavour ?? '';
@@ -272,6 +277,7 @@ export function describeCard(c: SuggestionCard): string {
     case 'insert': return `Add "${clip(c.after)}"`;
     case 'delete': return `Delete "${clip(c.before)}"`;
     case 'add': return `Add ${blockNoun(c)}`;
+    case 'split': return `Split ${blockNoun(c)}`;
     case 'remove': return `Remove ${blockNoun(c)}`;
     case 'type':
       if (c.ticked === undefined) return `Changed to ${typeLabel(c.after)}`;

@@ -23,8 +23,8 @@ import { getTestStoreManager } from '@blocksuite/integration-test/store';
 // attributes onto typed text. Not exported by the package, so by path.
 import { onVBeforeinput, onVCompositionEnd } from '../../../node_modules/@blocksuite/affine-rich-text/dist/hooks.js';
 import { suggestInlineExtensions } from './inlineSpec';
-import { listSuggestions } from './model';
-import { addSuggestedBlock, applyInput, attachSuggestingInput, blockSuiteBinds, type Ed, patchHooks, refusedKey, removeOwnAddedBlock, SUGGESTING_CLASS, suggestableIn, suggestReplacement } from './suggestingInput';
+import { decide, describeCard, listSuggestions } from './model';
+import { addSuggestedBlock, applyInput, attachSuggestingInput, blockSuiteBinds, type Ed, patchHooks, refusedKey, removeOwnAddedBlock, splitSuggestedBlock, SUGGESTING_CLASS, suggestableIn, suggestReplacement } from './suggestingInput';
 
 const ME = 'me';
 const THEM = { id: 't1', kind: 'ins', by: 'them', at: 1 } as const;
@@ -185,6 +185,60 @@ describe('Suggesting mode', () => {
     expect(removeOwnAddedBlock(store as never, store.getBlock(second)!.model as never, ME)).toBe(true);
     expect(removeOwnAddedBlock(store as never, model as never, ME)).toBe(false);
     expect(store.getBlock(second)).toBeFalsy();
+  });
+
+  it('Enter at the start of a block adds my suggested block before it', () => {
+    const { store, id } = page();
+    const model = store.getBlock(id)!.model;
+    const added = addSuggestedBlock(store as never, model as never, ME, { before: true })!;
+    expect(store.getParent(model)!.children.map((c) => c.id)).toEqual([added, id]);
+    expect(listSuggestions(store as never)[0]).toMatchObject({ kind: 'add', blockId: added });
+  });
+
+  it('Enter mid-paragraph suggests a split: the rest struck out here, added below, one card; reject leaves it whole', () => {
+    const { store, id, yText } = page('Hello world');
+    yText.format(6, 5, { bold: true });
+    const model = store.getBlock(id)!.model;
+    const added = splitSuggestedBlock(store as never, model as never, 5, ME)!;
+    expect(store.getParent(model)!.children.map((c) => c.id)).toEqual([id, added]);
+    const d = delta(yText);
+    expect(d.map((x) => x.insert)).toEqual(['Hello', ' ', 'world']);
+    expect(sugg(d[1])).toMatchObject({ kind: 'del', by: ME });
+    const moved = (store.getBlock(added)!.model as unknown as { text: Text }).text.yText;
+    expect(delta(moved).map((x) => x.insert)).toEqual([' ', 'world']);
+    expect(delta(moved)[1].attributes).toMatchObject({ bold: true, mnSugg: { kind: 'ins', id: sugg(d[1])!.id } });
+    const cards = listSuggestions(store as never);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ kind: 'split', blockIds: [id, added] });
+    expect(describeCard(cards[0])).toBe('Split paragraph');
+
+    decide(store as never, cards[0].id, 'reject');
+    expect(delta(yText)).toEqual([{ insert: 'Hello ' }, { insert: 'world', attributes: { bold: true } }]);
+    expect(store.getBlock(added)).toBeFalsy();
+  });
+
+  it('accepting a split leaves two paragraphs', () => {
+    const { store, id, yText } = page('Hello world');
+    const added = splitSuggestedBlock(store as never, store.getBlock(id)!.model as never, 6, ME)!;
+    decide(store as never, listSuggestions(store as never)[0].id, 'accept');
+    expect(yText.toString()).toBe('Hello ');
+    expect((store.getBlock(added)!.model as unknown as { text: Text }).text.toString()).toBe('world');
+    expect(listSuggestions(store as never)).toHaveLength(0);
+  });
+
+  it("a split refuses to move someone else's suggestion, and keeps my own insertion as it was", () => {
+    const { store, id, ed } = page('Hello world');
+    ed.formatText({ index: 8, length: 3 }, { mnSugg: THEM } as never);
+    expect(splitSuggestedBlock(store as never, store.getBlock(id)!.model as never, 5, ME)).toBeNull();
+    expect(store.getParent(store.getBlock(id)!.model)!.children).toHaveLength(1);
+
+    const mine = page('Hello');
+    applyInput(mine.ed, 'insertText', ' there', { index: 5, length: 0 }, ME);
+    const ownId = sugg(delta(mine.yText)[1])!.id;
+    const added = splitSuggestedBlock(mine.store as never, mine.store.getBlock(mine.id)!.model as never, 5, ME)!;
+    expect(mine.yText.toString()).toBe('Hello');
+    expect(delta((mine.store.getBlock(added)!.model as unknown as { text: Text }).text.yText)[0])
+      .toMatchObject({ insert: ' there', attributes: { mnSugg: { id: ownId, kind: 'ins' } } });
   });
 });
 
