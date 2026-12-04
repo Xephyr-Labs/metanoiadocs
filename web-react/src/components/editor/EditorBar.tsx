@@ -15,8 +15,12 @@ import {
   AlignHorizontalJustifyStart, AlignVerticalDistributeCenter, AlignVerticalJustifyCenter,
   AlignVerticalJustifyEnd, AlignVerticalJustifyStart,
   Bold, Check, ChevronDown, Code, Download, FileText, Italic, Link2, List, ListOrdered,
-  ListTodo, ListTree, Maximize2, Minimize2, MoreHorizontal, PencilRuler, Presentation, Strikethrough,
+  LayoutDashboard, ListTodo, ListTree, Maximize2, Minimize2, MoreHorizontal, PencilRuler, Presentation, StickyNote, Strikethrough,
 } from 'lucide-react';
+import { DefaultTheme } from '@blocksuite/affine/model';
+import { addSticky, insertBoard } from '../../editor/boards';
+import { BOARDS, STICKY_COLORS, type StickyColor } from '../../lib/boards';
+import * as prefs from '../../lib/docPrefs';
 import { useCallback, useEffect, useState } from 'react';
 import { applyAlign, selectedCount } from '../../editor/designAlign';
 import { exportCanvasPng } from '../../editor/designExport';
@@ -84,6 +88,16 @@ const ALIGNMENTS: { mode: AlignMode; label: string; icon: typeof Bold }[] = [
 
 const Divider = () => <span className="mx-1 h-4 w-px shrink-0 bg-line" aria-hidden />;
 
+/** A sticky colour's light swatch, as a menu row icon. */
+const swatch = (c: StickyColor) => {
+  const v = DefaultTheme.NoteBackgroundColorMap[c];
+  const fill = typeof v === 'string' ? v : 'light' in v ? v.light : v.normal;
+  return function Swatch({ size = 16, className }: { size?: number | string; className?: string }) {
+    return <span className={cn('inline-block shrink-0 rounded-[3px] border border-line', className)} style={{ width: size, height: size, background: fill }} aria-hidden />;
+  };
+};
+const SWATCHES = Object.fromEntries(STICKY_COLORS.map((c) => [c, swatch(c)])) as Record<StickyColor, ReturnType<typeof swatch>>;
+
 interface Props {
   /** The mounted `affine-editor-container`, or null before it loads. */
   editor: Element | null;
@@ -129,6 +143,8 @@ export function EditorBar({ editor, mode, design, onMode, fullWidth, onFullWidth
   // for a beat after the canvas mounts, and SlidesRail already reads this canvas
   // on a tick. Upgrade to `gfx.selection.slots.updated` if it ever feels laggy.
   const [selected, setSelected] = useState(0);
+  const [stickyColor, setStickyColor] = useState<StickyColor>(prefs.stickyColor);
+  const pickSticky = (c: StickyColor) => { setStickyColor(c); prefs.setStickyColor(c); addSticky(editor, c); };
   useEffect(() => {
     if (!editor || !edgeless) { setSelected(0); return; }
     const read = () => setSelected(selectedCount(editor));
@@ -385,6 +401,28 @@ export function EditorBar({ editor, mode, design, onMode, fullWidth, onFullWidth
             />
           </span>
         </>
+      )}
+
+      {edgeless && (
+        <span className="flex items-center gap-0.5">
+          <IconButton size="sm" icon={<StickyNote size={16} />} label="Add a sticky (beside the selected one)" onClick={() => addSticky(editor, stickyColor)} />
+          <Menu
+            align="start"
+            trigger={<span><IconButton size="sm" icon={<ChevronDown size={14} />} label="Sticky colour" /></span>}
+            items={STICKY_COLORS.map((c) => ({ icon: SWATCHES[c], label: `${c} sticky`, checked: c === stickyColor, onSelect: () => pickSticky(c) }))}
+          />
+          <Menu
+            align="start"
+            width={260}
+            trigger={<span><IconButton size="sm" icon={<LayoutDashboard size={16} />} label="Add a board" /></span>}
+            items={BOARDS.map((b) => ({
+              icon: LayoutDashboard,
+              label: `${b.name} — ${b.hint}`,
+              onSelect: () => { if (!insertBoard(editor, b)) toast('Switch to Edgeless to add a board'); },
+            }))}
+          />
+          <Divider />
+        </span>
       )}
 
       {edgeless && (
