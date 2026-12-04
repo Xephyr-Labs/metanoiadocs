@@ -12,6 +12,7 @@
  * it as a prop. This module owns the storage keys either way, so the page menu,
  * the settings dialog and the pre-paint restore in main.tsx cannot drift apart.
  */
+import { STICKY_COLORS, type StickyColor } from './boards';
 
 export type DocFont = 'default' | 'serif' | 'mono';
 
@@ -90,3 +91,11 @@ export function tocHidden(): boolean {
 export function setTocHiddenStored(hidden: boolean): void {
   write(TOC_KEY, hidden ? '1' : '');
 }
+
+const STICKY_KEY = 'mn-sticky-color';
+/** The last sticky colour picked on the canvas; yellow until one is. */
+export function stickyColor(): StickyColor {
+  const v = read(STICKY_KEY);
+  return (STICKY_COLORS as string[]).includes(v) ? (v as StickyColor) : 'Yellow';
+}
+export const setStickyColor = (c: StickyColor) => write(STICKY_KEY, c);

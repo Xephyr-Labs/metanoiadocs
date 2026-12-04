@@ -1897,3 +1897,21 @@ affine-list[data-mn-size='small'] > .affine-block-component > .affine-list-block
 @media (hover: none) { .mn-inbox-actions { opacity: 1; pointer-events: auto; } }
 @media (max-width: 500px) { .mn-inbox-item > button { padding-right: 108px; } .mn-inbox-actions { right: 2px; gap: 0; } .mn-inbox-actions button { width: 26px; height: 36px; } }
 @media (prefers-reduced-motion: reduce) { .mn-inbox-actions { transition: none; } }
+
+/* Note shadows (the edgeless note style menu, and stickies' "sticker"). They
+ * live in the unshipped @toeverything/theme sheet, so every note shadow was an
+ * undefined var() and painted nothing. Values copied from that sheet. */
+:root {
+  --affine-note-shadow-box: 0px 0px 4px 0px rgba(0, 0, 0, .14), 0px 2px 12px 0px rgba(0, 0, 0, .14);
+  --affine-note-shadow-film: 10px 10px 0px 6px #000, 0px 0px 0px 6px #000;
+  --affine-note-shadow-float: 0px 0px 32px 0px rgba(0, 0, 0, .09), 0px 0px 3px 0px rgba(0, 0, 0, .1);
+  --affine-note-shadow-paper: 0px 2px 4px 0px rgba(0, 0, 0, .05), 0px 0px 0px 10px #FFF, 0px 3px 6px 12px rgba(0, 0, 0, .14);
+  --affine-note-shadow-sticker: 0px 6px 16px 0px rgba(0, 0, 0, .08), 0px 26px 18px -20px rgba(0, 0, 0, .1);
+}
+html.dark {
+  --affine-note-shadow-box: 0px 0px 2px 0px rgba(255, 255, 255, .44), 0px 2px 12px 0px rgba(0, 0, 0, .3);
+  --affine-note-shadow-film: 10px 10px 0px 6px #7A7A7A, 0px 0px 0px 6px #7A7A7A;
+  --affine-note-shadow-float: 0px 0px 32px 0px rgba(0, 0, 0, .3), 0px 0px 2px 0px rgba(255, 255, 255, .44);
+  --affine-note-shadow-paper: 0px 2px 4px 0px rgba(0, 0, 0, .3), 0px 0px 10px #7A7A7A, 0px 6px 12px rgba(0, 0, 0, .4);
+  --affine-note-shadow-sticker: 0px 24px 26px -10px rgba(0, 0, 0, .22), 0px 26px 18px -18px rgba(0, 0, 0, .52);
+}
