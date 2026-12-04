@@ -102,9 +102,12 @@ export function SuggestionRail({ cards, active, canDecide, onDecide, onHover, on
  * another. With no margin to sit in — a phone, the task peek — each card goes
  * under its paragraph instead, and the paragraph makes room for it.
  */
-export function SuggestionLayer({ s, container, canDecide, fullWidth }: {
+export function SuggestionLayer({ s, container, area, canDecide, fullWidth }: {
   s: Suggestions;
   container: Element | null;
+  /** The pane the page scrolls in, when the page is padded inside it to make
+   *  the margin (cardGutter): the room runs to its edge, not the editor's. */
+  area?: Element | null;
   canDecide: boolean;
   fullWidth?: boolean;
 }) {
@@ -129,15 +132,21 @@ export function SuggestionLayer({ s, container, canDecide, fullWidth }: {
   useLayoutEffect(() => () => { for (const el of reserved.current) el.style.marginBottom = ''; }, []);
 
   useLayoutEffect(() => {
-    // Last pass's room first: the cards it was for may be gone (decided).
-    for (const el of reserved.current) el.style.marginBottom = '';
-    reserved.current = [];
+    // Room handed to paragraphs that no longer need it goes back (their cards
+    // were decided, or the cards moved to the margin). Room still needed is
+    // left alone: clearing it and setting it again on every render made the
+    // page under the reader move.
+    const release = (keep = new Set<HTMLElement>()) => {
+      for (const el of reserved.current) if (!keep.has(el)) el.style.marginBottom = '';
+      reserved.current = [...keep];
+    };
     const L = layer.current;
     const T = text.current;
-    if (!L || !T || !container) return;
-    // Room is measured from the text's right edge to the editor's.
-    const want = cardsInline({ phone, textRight: T.getBoundingClientRect().right, areaRight: container.getBoundingClientRect().right });
-    if (want !== inline) { setInline(want); return; }
+    if (!L || !T || !container) return release();
+    // Room is measured from the text's right edge to the pane's (inside its scrollbar), else the editor's.
+    const areaRight = area ? area.getBoundingClientRect().left + area.clientWidth : container.getBoundingClientRect().right;
+    const want = cardsInline({ phone, textRight: T.getBoundingClientRect().right, areaRight });
+    if (want !== inline) { release(); setInline(want); return; }
 
     const cardEls = new Map([...L.querySelectorAll<HTMLElement>('[data-sugg-card]')].map((el) => [el.dataset.suggCard!, el]));
     const placed: { el: HTMLElement; top: number; height: number }[] = [];
@@ -154,15 +163,17 @@ export function SuggestionLayer({ s, container, canDecide, fullWidth }: {
         under.set(block, [...(under.get(block) ?? []), el]);
       }
       for (const [block, els] of under) {
-        block.style.marginBottom = `${els.reduce((h, el) => h + el.offsetHeight + GAP, GAP)}px`;
-        reserved.current.push(block);
+        const room = `${els.reduce((h, el) => h + el.offsetHeight + GAP, GAP)}px`;
+        if (block.style.marginBottom !== room) block.style.marginBottom = room;
       }
+      release(new Set(under.keys()));
       const base = L.getBoundingClientRect().top;
       for (const [block, els] of under) {
         let top = block.getBoundingClientRect().bottom - base + GAP;
         for (const el of els) { placed.push({ el, top, height: el.offsetHeight }); top += el.offsetHeight + GAP; }
       }
     } else {
+      release();
       const base = L.getBoundingClientRect().top;
       for (const c of s.cards) {
         const el = cardEls.get(c.id);
