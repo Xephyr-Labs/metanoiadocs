@@ -18,6 +18,7 @@ import { DocMetaBand } from './DocMetaBand';
 import { PageProperties } from './PageProperties';
 import { PageHeader } from './PageHeader';
 import { SlidesRail } from './SlidesRail';
+import { BoardSessionLayer } from './BoardSessionLayer';
 import { focusDocTitle, takeTitleFocus } from '../../lib/titleFocus';
 import { canEditRole } from '../../lib/docsApi';
 import { deadDocLink } from '../../lib/route';
@@ -167,6 +168,7 @@ export function EditorArea() {
           onMode={(m) => ws.setMode(m)}
           fullWidth={ws.fullWidth}
           onFullWidth={ws.setFullWidth}
+          sessionControls={canEditRole(editorRole)}
           toc={{
             label: !tocFits ? 'Table of contents' : tocHidden ? 'Show table of contents' : 'Hide table of contents',
             active: tocFits ? !tocHidden : ws.rightPanel === 'outline',
@@ -211,6 +213,7 @@ export function EditorArea() {
               // needs the mounted element here too, not only in page mode.
               onEditor={setEditorEl}
             />
+            <BoardSessionLayer editor={editorEl} me={auth.user?.id ?? ''} canWrite={canEditRole(editorRole)} />
             </div>
           </div>
         ) : (

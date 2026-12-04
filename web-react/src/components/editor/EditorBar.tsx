@@ -15,10 +15,12 @@ import {
   AlignHorizontalJustifyStart, AlignVerticalDistributeCenter, AlignVerticalJustifyCenter,
   AlignVerticalJustifyEnd, AlignVerticalJustifyStart,
   Bold, Check, ChevronDown, Code, Download, FileText, Italic, Link2, List, ListOrdered,
-  LayoutDashboard, ListTodo, ListTree, Maximize2, Minimize2, MoreHorizontal, PencilRuler, Presentation, StickyNote, Strikethrough,
+  LayoutDashboard, ListTodo, Timer, Vote, ListTree, Maximize2, Minimize2, MoreHorizontal, PencilRuler, Presentation, StickyNote, Strikethrough,
 } from 'lucide-react';
 import { DefaultTheme } from '@blocksuite/affine/model';
 import { addSticky, insertBoard } from '../../editor/boards';
+import { endVote, revealVote, startTimer, startVote, stopTimer, useBoardSession } from '../../editor/boardSession';
+import { useAuth } from '../../store/auth';
 import { BOARDS, STICKY_COLORS, type StickyColor } from '../../lib/boards';
 import * as prefs from '../../lib/docPrefs';
 import { useCallback, useEffect, useState } from 'react';
@@ -112,7 +114,11 @@ interface Props {
   onFullWidth?: (v: boolean) => void;
   /** The table-of-contents button; EditorArea decides what it does. */
   toc?: { label: string; active: boolean; onClick: () => void };
+  /** Voting and the timer on the canvas: only people who can edit the page. */
+  sessionControls?: boolean;
 }
+
+const TIMERS = [1, 3, 5, 10];
 
 /**
  * Persistent formatting bar. BlockSuite only shows its own toolbar once text is
@@ -120,8 +126,10 @@ interface Props {
  * know it exists — this is the always-there entry point. It drives the same
  * command chain the floating toolbar does, so the two never disagree.
  */
-export function EditorBar({ editor, mode, design, onMode, fullWidth, onFullWidth, toc }: Props) {
+export function EditorBar({ editor, mode, design, onMode, fullWidth, onFullWidth, toc, sessionControls }: Props) {
   const ws = useWorkspace();
+  const me = useAuth().user?.id ?? '';
+  const session = useBoardSession(sessionControls ? editor : null);
   const [selectedText, setSelectedText] = useState('');
   useEffect(() => setSelectedText(''), [editor, ws.currentPage?.id]);
   const [marks, setMarks] = useState<Record<string, boolean>>({});
@@ -421,6 +429,29 @@ export function EditorBar({ editor, mode, design, onMode, fullWidth, onFullWidth
               onSelect: () => { if (!insertBoard(editor, b)) toast('Switch to Edgeless to add a board'); },
             }))}
           />
+          {sessionControls && (
+            <>
+              <Menu
+                align="start"
+                width={240}
+                trigger={<span><IconButton size="sm" icon={<Vote size={16} />} label="Dot voting" active={!!session.vote} /></span>}
+                items={session.vote
+                  ? [
+                      ...(session.vote.revealed ? [] : [{ icon: Vote, label: 'Reveal results', onSelect: () => revealVote(editor) }]),
+                      { icon: Vote, label: 'End voting', onSelect: () => endVote(editor) },
+                    ]
+                  : [3, 5].map((n) => ({ icon: Vote, label: `Start voting — ${n} dots each`, onSelect: () => startVote(editor, me, n) }))}
+              />
+              <Menu
+                align="start"
+                trigger={<span><IconButton size="sm" icon={<Timer size={16} />} label="Timer" active={!!session.timer} /></span>}
+                items={[
+                  ...TIMERS.map((m) => ({ icon: Timer, label: `${m} minute${m === 1 ? '' : 's'}`, onSelect: () => startTimer(editor, me, m * 60_000) })),
+                  ...(session.timer ? [{ icon: Timer, label: 'Stop timer', separatorBefore: true, onSelect: () => stopTimer(editor) }] : []),
+                ]}
+              />
+            </>
+          )}
           <Divider />
         </span>
       )}
