@@ -29,17 +29,25 @@ const STALE_MIN = Number(process.env.AGENT_RUN_STALE_MIN || 30);
  * Returns the row, or null when the ask was a duplicate. The dedupe is the
  * partial unique index, not a SELECT first: two board drags landing together
  * would both pass a check and both insert.
+ *
+ * A mention is never a duplicate: it says something new. One that lands while
+ * the task's run is still queued is added to that run's prompt.
+ * shortcut: one landing while the run is already claimed is dropped, let
+ * mentions have their own open run if agents start holding runs for long.
  */
-export async function enqueueRun({ agentId, taskId = null, docId = null, triggerKind = 'manual', prompt = '', requestedBy = null }) {
+export async function enqueueRun({ agentId, taskId = null, docId = null, commentId = null, triggerKind = 'manual', prompt = '', requestedBy = null }) {
   if (!agentId) return null;
   const { rows } = await pool.query(
-    `INSERT INTO agent_runs (id, agent_id, task_id, doc_id, trigger_kind, prompt, requested_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7)
-     ON CONFLICT (agent_id, task_id) WHERE status IN ('queued', 'running') DO NOTHING
+    `INSERT INTO agent_runs (id, agent_id, task_id, doc_id, trigger_kind, prompt, requested_by, comment_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+     ON CONFLICT (agent_id, task_id) WHERE status IN ('queued', 'running') DO UPDATE
+       SET prompt = left(agent_runs.prompt || E'\n\n' || EXCLUDED.prompt, 8000),
+           comment_id = EXCLUDED.comment_id, requested_by = EXCLUDED.requested_by
+       WHERE agent_runs.status = 'queued' AND EXCLUDED.trigger_kind = 'mention'
      RETURNING *`,
     [crypto.randomUUID(), agentId, taskId, docId,
      RUN_TRIGGERS.includes(triggerKind) ? triggerKind : 'manual',
-     String(prompt || '').slice(0, 8000), requestedBy]
+     String(prompt || '').slice(0, 8000), requestedBy, commentId]
   );
   return rows[0] ?? null;
 }
@@ -79,6 +87,7 @@ async function runContext(run) {
     createdAt: run.created_at,
     task: null,
     page: null,
+    comment: null,
     requestedBy: null,
   };
   if (run.task_id) {
@@ -99,6 +108,15 @@ async function runContext(run) {
       [docId]
     );
     out.page = rows[0] ?? null;
+  }
+  if (run.comment_id) {
+    // Threads are one level deep, so an answer goes under the thread's root.
+    const { rows } = await pool.query(
+      `SELECT id, coalesce(parent_id, id) AS thread_id, doc_id, task_id
+         FROM comments WHERE id = $1`,
+      [run.comment_id]
+    );
+    out.comment = rows[0] ?? null;
   }
   if (run.requested_by) {
     const { rows } = await pool.query(

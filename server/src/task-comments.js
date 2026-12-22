@@ -18,6 +18,7 @@ import { mentionHandles } from './mentions.js';
 import { sendPush } from './push.js';
 import { linkFor } from './push-rules.js';
 import { emit } from './webhooks.js';
+import { enqueueRun } from './agent-runs.js';
 import { withReactions } from './reactions.js';
 import { commentInput, commentText } from './comment-input.js';
 
@@ -62,11 +63,25 @@ async function notify({ commentId, task, body, actor, parentId, replyToId }) {
   const byHandle = new Map();
   if (handles.length) {
     const { rows } = await pool.query(
-      `SELECT id, lower(username) AS handle FROM users
-        WHERE lower(username) = ANY($1) AND kind <> 'agent'`,
+      `SELECT id, kind, lower(username) AS handle FROM users
+        WHERE lower(username) = ANY($1)`,
       [handles]
     );
-    for (const r of rows) byHandle.set(r.handle, r.id);
+    for (const r of rows) {
+      if (r.kind !== 'agent') { byHandle.set(r.handle, r.id); continue; }
+      // An agent is asked, not told, the same as on a page. Never by itself,
+      // or its own answer would queue its next run.
+      if (r.id === actor.id) continue;
+      await enqueueRun({
+        agentId: r.id,
+        taskId: task.id,
+        docId: task.doc_id ?? null,
+        commentId,
+        triggerKind: 'mention',
+        prompt: body,
+        requestedBy: actor.id,
+      }).catch((e) => console.error('[agent] enqueue task mention:', e.message));
+    }
   }
   const [{ rows: assignees }, { rows: participants }, { rows: answered }] = await Promise.all([
     pool.query('SELECT user_id FROM task_assignees WHERE task_id = $1', [task.id]),
@@ -94,9 +109,7 @@ async function notify({ commentId, task, body, actor, parentId, replyToId }) {
   if (!recipients.size) return;
 
   // An agent account is left out: a machine has no inbox to read and no
-  // mailbox to read it in. Note that it is not asked either — @-mentioning an
-  // agent on a *page* queues a run for it, and nothing here does the same for
-  // a task comment yet. Naming an agent in this thread is, for now, a no-op.
+  // mailbox to read it in. One that was named has its run queued above.
   const { rows: people } = await pool.query(
     `SELECT id, email FROM users WHERE id = ANY($1) AND kind <> 'agent'`,
     [[...recipients.keys()]]

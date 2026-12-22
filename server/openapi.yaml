@@ -1404,6 +1404,14 @@ components:
             id: { type: string }
             title: { type: string }
             text: { type: string }
+        comment:
+          type: [object, 'null']
+          description: The comment that asked. Reply with `thread_id` as `parentId`.
+          properties:
+            id: { type: string }
+            thread_id: { type: string }
+            doc_id: { type: [string, 'null'] }
+            task_id: { type: [string, 'null'] }
         requestedBy: { type: [object, 'null'] }
 
     RunRow:

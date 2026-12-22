@@ -866,6 +866,8 @@ export async function initSchema() {
     -- what we want, since each mention really is its own ask.
     CREATE UNIQUE INDEX IF NOT EXISTS agent_runs_one_open_idx
       ON agent_runs(agent_id, task_id) WHERE status IN ('queued', 'running');
+    -- The comment that asked, so an agent can answer in that thread.
+    ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS comment_id TEXT REFERENCES comments(id) ON DELETE SET NULL;
 
     -- ── automations ─────────────────────────────────────────────────────────
     -- "When a task enters this status, do these things." Also the storage for a
