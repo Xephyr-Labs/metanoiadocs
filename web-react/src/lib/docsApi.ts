@@ -390,6 +390,9 @@ export interface WebhookRow {
   consecutive_failures?: number;
 }
 
+/** A linked team chat: the address of its plugin, never the secret. */
+export interface ChatSettings { enabled: boolean; name: string; url: string }
+
 export interface DeliveryRow {
   id: string;
   event: string;
@@ -693,6 +696,9 @@ export const docsApi = {
   deleteWebhook: (id: string) => req(`/webhooks/${id}`, { method: 'DELETE' }),
   testWebhook: (id: string): Promise<{ ok: boolean; statusCode: number | null; attempts: number; error?: string }> =>
     req(`/webhooks/${id}/test`, { method: 'POST' }),
+  chatSettings: (): Promise<ChatSettings & { secretSet: boolean }> => req('/settings/chat'),
+  saveChatSettings: (body: ChatSettings & { secret: string }): Promise<{ ok: true }> =>
+    req('/settings/chat', { method: 'PUT', body: JSON.stringify(body) }),
   webhookDeliveries: (id: string): Promise<DeliveryRow[]> => req(`/webhooks/${id}/deliveries`),
 
   agents: (): Promise<{ aiReady: boolean; agents: AgentRow[] }> => req('/workspace-agents'),

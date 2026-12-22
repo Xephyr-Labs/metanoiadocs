@@ -12,6 +12,7 @@ import {
   Sparkles,
   AudioLines,
   CalendarDays,
+  MessagesSquare,
   Sun,
   Trash2,
   User,
@@ -71,14 +72,14 @@ function Avatar({ name, size = 32 }: { name: string; size?: number }) {
   );
 }
 
-type SectionId = 'account' | 'preferences' | 'mycalendar' | 'tokens' | 'agents' | 'members' | 'ai' | 'skills' | 'transcription' | 'calendar' | 'drive' | 'webhooks' | 'about';
+type SectionId = 'account' | 'preferences' | 'mycalendar' | 'tokens' | 'agents' | 'members' | 'ai' | 'skills' | 'transcription' | 'calendar' | 'chat' | 'drive' | 'webhooks' | 'about';
 
 /** A section only an admin may open at all. Everything else is shown to
  *  everyone — the AI panel, for instance, is readable by all and editable by
  *  admins, which is why it is not in here. Webhooks are different: a
  *  collaborator cannot even list them, so offering the screen would answer a
  *  403 with an empty list and tell them the workspace has none. */
-const ADMIN_ONLY: ReadonlySet<SectionId> = new Set(['webhooks', 'calendar']);
+const ADMIN_ONLY: ReadonlySet<SectionId> = new Set(['webhooks', 'calendar', 'chat']);
 
 const NAV: { group: string; items: { id: SectionId; label: string; icon: typeof Settings2 }[] }[] = [
   {
@@ -99,6 +100,7 @@ const NAV: { group: string; items: { id: SectionId; label: string; icon: typeof 
       { id: 'skills', label: 'Skills', icon: Wand2 },
       { id: 'transcription', label: 'Voice transcription', icon: AudioLines },
       { id: 'calendar', label: 'Google Calendar', icon: CalendarDays },
+      { id: 'chat', label: 'Team chat', icon: MessagesSquare },
       { id: 'drive', label: 'Google Drive', icon: HardDrive },
       { id: 'webhooks', label: 'Webhooks', icon: Webhook },
       { id: 'about', label: 'About', icon: Info },
@@ -1569,6 +1571,73 @@ function Tokens() {
   );
 }
 
+/** A team chat linked to this workspace. The other half is the chat's plugin, which holds the same secret. */
+function ChatSettingsSection() {
+  const [form, setForm] = useState({ enabled: false, name: 'Mattermost', url: '', secret: '' });
+  const [saved, setSaved] = useState<typeof form | null>(null);
+  const [secretSet, setSecretSet] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const edit = (p: Partial<typeof form>) => { setForm((f) => ({ ...f, ...p })); setMsg(null); };
+
+  useEffect(() => {
+    docsApi.chatSettings()
+      .then(({ secretSet: has, ...c }) => { const f = { ...c, secret: '' }; setForm(f); setSaved(f); setSecretSet(has); })
+      .catch((e) => setMsg({ ok: false, text: e instanceof Error ? e.message : 'Could not load chat settings.' }));
+  }, []);
+
+  const missing = form.enabled && (!form.url.trim() || (!secretSet && !form.secret.trim()));
+  const dirty = !!saved && JSON.stringify(form) !== JSON.stringify(saved);
+  const save = async () => {
+    if (!dirty || busy || missing) return;
+    setBusy(true);
+    try {
+      await docsApi.saveChatSettings(form);
+      if (form.secret.trim()) setSecretSet(true);
+      const next = { ...form, secret: '' };
+      setForm(next);
+      setSaved(next);
+      setMsg({ ok: true, text: 'Saved.' });
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : 'Could not save.' });
+    }
+    setBusy(false);
+  };
+  const input = cn(field, 'min-[600px]:w-80');
+
+  return (
+    <div>
+      <SectionTitle>Team chat</SectionTitle>
+      <p className="mb-5 text-sm text-muted">
+        Open pages beside a conversation, turn messages into tasks and pages, and get mentions as direct messages. Install the
+        MetanoiaDocs plugin in your chat first, then copy its address and secret here. Each person connects their own account.
+      </p>
+      <fieldset disabled={!saved} className="divide-y divide-line border-t border-line disabled:opacity-60">
+        <Row title="Enabled" desc="Off disconnects the chat for everyone at once." control={<Switch on={form.enabled} onChange={(enabled) => edit({ enabled })} label="Enabled" />} />
+        <Row title="Chat name" desc="What people see when they connect." control={<input value={form.name} onChange={(e) => edit({ name: e.target.value })} aria-label="Chat name" maxLength={40} className={input} />} />
+        <Row
+          title="Plugin address"
+          desc="For Mattermost: your chat address followed by /plugins/com.metanoiadocs.mattermost"
+          control={<input type="url" value={form.url} onChange={(e) => edit({ url: e.target.value })} aria-label="Plugin address" placeholder="https://chat.example.com/plugins/…" autoComplete="off" className={input} />}
+        />
+        <Row
+          title="Secret"
+          desc={secretSet ? 'A secret is stored. Paste a new one to replace it.' : 'Generated in the plugin’s settings. Never sent back to a browser.'}
+          control={<input type="password" value={form.secret} onChange={(e) => edit({ secret: e.target.value })} aria-label="Secret" placeholder={secretSet ? '••••••••••••  (unchanged)' : 'Secret'} autoComplete="off" className={input} />}
+        />
+      </fieldset>
+      <div className="mt-4 flex items-center gap-3">
+        <Button size="sm" variant="primary" onClick={save} disabled={!dirty || busy || missing} leftIcon={busy ? <Loader2 size={14} className="animate-spin" /> : undefined}>Save</Button>
+        {missing ? (
+          <span className="text-xs text-danger-strong">Add the plugin address and secret before turning it on.</span>
+        ) : msg ? (
+          <span role="status" className={cn('text-xs', msg.ok ? 'text-accent-strong' : 'text-danger-strong')}>{msg.text}</span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 const BODIES: Record<SectionId, () => JSX.Element> = {
   account: Account,
   preferences: Preferences,
@@ -1580,6 +1649,7 @@ const BODIES: Record<SectionId, () => JSX.Element> = {
   skills: Skills,
   transcription: TranscriptionSettingsSection,
   calendar: CalendarSettingsSection,
+  chat: ChatSettingsSection,
   drive: DriveSettings,
   webhooks: Webhooks,
   about: About,

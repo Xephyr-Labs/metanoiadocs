@@ -126,6 +126,7 @@ async function notify({ commentId, task, body, actor, parentId, replyToId }) {
       docId: task.doc_id,
       projectId: task.project_id,
       taskId: task.id,
+      chat: true,
     }).catch((e) => console.error('[push] task comment:', e.message));
     if (!person.email) continue;
     await sendNotificationEmail(

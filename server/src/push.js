@@ -8,6 +8,7 @@ import webpush from 'web-push';
 import { pool, getSetting } from './db.js';
 import { hostOf, isGone, linkFor } from './push-rules.js';
 import { isFcmToken, sendFcm } from './fcm.js';
+import { sendChat } from './chat-connect.js';
 
 /** Where the VAPID pair lives when it was not handed in by the environment. */
 const VAPID_SETTING = 'vapid';
@@ -87,8 +88,12 @@ function configure() {
  *
  * Best-effort in the same way the email is: a comment must still save when a
  * push service is down, so every caller fires this without awaiting it.
+ *
+ * `chat: true` marks something said or given to this person, which also goes to
+ * their linked chat. Due-date reminders stay out: they are far too many.
  */
 export async function sendPush(userId, message) {
+  if (message.chat) sendChat(userId, message).catch((err) => console.error('[chat]', err.message));
   const [web, app] = await Promise.all([
     sendWebPush(userId, message),
     sendFcm(userId, {

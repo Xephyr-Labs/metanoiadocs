@@ -53,6 +53,7 @@ export async function notifyAssignees(task, actor, userIds) {
       docId: task.doc_id,
       projectId: task.project_id,
       taskId: task.id,
+      chat: true,
     }).catch((e) => console.error('[push] assign:', e.message));
     if (!user.email) continue;
     await sendNotificationEmail(
