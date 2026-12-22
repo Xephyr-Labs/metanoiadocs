@@ -889,30 +889,6 @@ html.dark .mn-toc .outline-viewer-indicator {
   white-space: nowrap;
 }
 
-/* The section rail is collapsed to its glyphs and hands each name over on
- * hover. A touch screen has no hover to hand it over on — and no long-press
- * tooltip either — so there the name is printed under the icon and the column
- * takes back the width that needs, which is what it was before it collapsed. */
-.mn-rail-label {
-  display: none;
-}
-@media (hover: none) {
-  /* The width is set from JS (useRailWidth), because the app shell has to
-     animate the column down to the same number when the panel is put away and
-     a media query cannot tell it what that number is. */
-  .mn-rail-item {
-    height: 52px;
-    flex-direction: column;
-    gap: 3px;
-    /* 2px, not 6: at 12px "Everything" and "Documents" need the 68 this
-       leaves, and an ellipsis in a one-word label leaves no word. */
-    padding-inline: 2px;
-  }
-  .mn-rail-label {
-    display: block;
-  }
-}
-
 /* A fingertip needs 44px; the chrome's controls are drawn at 20–32px so a
  * toolbar stays one row on a phone. `mn-hit` keeps the drawn size and hands
  * the difference over as invisible hit area on touch screens only, grown up

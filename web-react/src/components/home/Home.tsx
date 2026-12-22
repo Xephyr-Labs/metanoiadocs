@@ -1,20 +1,16 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
-import { BadgeCheck, ChevronDown, ChevronLeft, ChevronRight, FileText, MoreHorizontal, Plus, RefreshCw, Upload } from 'lucide-react';
-import { useDocMenu } from '../../hooks/useDocMenu';
+import { BadgeCheck, ChevronDown, FileText, Plus, RefreshCw, Upload } from 'lucide-react';
 import { useAuth } from '../../store/auth';
 import { useWorkspace } from '../../store/workspace';
-import { docsApi, type MyDocRow } from '../../lib/docsApi';
 import { relativeTime } from '../../lib/time';
 import { pickImportFiles } from '../../lib/docFiles';
 import { tasksApi, type HomePayload, type MyTask, type NeedsPayload } from '../../lib/tasksApi';
-import { PageIcon } from '../ui/PageIcon';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { IconButton } from '../ui/IconButton';
-import { Menu } from '../ui/Menu';
 import { Skeleton } from '../ui/Skeleton';
 import { inCurrentSpace } from '../../lib/spaceTree';
-import { ActivityLine, Card, DocCard, TaskBucket } from './cards';
+import { Card, DocCard, TaskBucket } from './cards';
 import { NeedsYou } from './NeedsYou';
 import { TodaysMeetings } from './TodaysMeetings';
 import { pageFrame } from '../ui/styles';
@@ -26,88 +22,6 @@ function greeting(hour: number) {
   if (hour < 12) return 'Good morning';
   if (hour < 18) return 'Good afternoon';
   return 'Good evening';
-}
-
-const MY_DOCS_PAGE = 12;
-
-/** One row of "My documents", carrying the same actions every other document
- *  row does — this list is where a page with no folder is easiest to find, so
- *  it is where filing and deleting one is most useful. */
-function MyDocRow({ doc, onOpen }: { doc: MyDocRow; onOpen: () => void }) {
-  const menu = useDocMenu(doc.id);
-  return (
-    <div className="group/row relative flex items-center">
-      <button
-        type="button"
-        onClick={onOpen}
-        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 pr-8 text-left transition-colors duration-120 hover:bg-hover"
-      >
-        <PageIcon icon={doc.icon} size={16} />
-        <span className="min-w-0 flex-1 truncate text-sm text-ink">{doc.title || 'Untitled'}</span>
-        <span className="shrink-0 text-2xs text-faint">{relativeTime(doc.updated_at)}</span>
-      </button>
-      <span className="absolute right-1 opacity-0 transition-opacity duration-120 focus-within:opacity-100 group-hover/row:opacity-100">
-        <Menu
-          align="end"
-          items={menu}
-          trigger={<span><IconButton icon={<MoreHorizontal size={16} />} label={`Actions for ${doc.title || 'Untitled'}`} /></span>}
-        />
-      </span>
-    </div>
-  );
-}
-
-/** Paginated list of everything the signed-in user created. */
-function MyDocsCard({ onOpen, spaceId }: { onOpen: (id: string) => void; spaceId?: string }) {
-  const [page, setPage] = useState(0);
-  const [error, setError] = useState(false);
-  const [retry, setRetry] = useState(0);
-  // A new space starts at its own first page.
-  useEffect(() => setPage(0), [spaceId]);
-  const [data, setData] = useState<{ total: number; rows: MyDocRow[] } | null>(null);
-
-  useEffect(() => {
-    let stale = false;
-    setError(false);
-    docsApi.myDocs(page * MY_DOCS_PAGE, MY_DOCS_PAGE, spaceId)
-      .then((d) => { if (!stale) setData(d); })
-      .catch(() => { if (!stale) setError(true); });
-    return () => { stale = true; };
-  }, [page, spaceId, retry]);
-
-  const pages = data ? Math.max(1, Math.ceil(data.total / MY_DOCS_PAGE)) : 1;
-
-  return (
-    <Card
-      title="My documents"
-      action={
-        pages > 1 ? (
-          <span className="flex items-center gap-1 text-2xs text-faint">
-            {page + 1}/{pages}
-            <IconButton icon={<ChevronLeft size={14} />} label="Previous page" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0} />
-            <IconButton icon={<ChevronRight size={14} />} label="Next page" onClick={() => setPage((p) => Math.min(pages - 1, p + 1))} disabled={page >= pages - 1} />
-          </span>
-        ) : undefined
-      }
-    >
-      {/* A failed load is not an empty account: say so, keep any rows already shown. */}
-      {error && (
-        <div role="alert" className="mb-2 flex items-center justify-between gap-3 text-sm text-danger-strong">
-          Could not load your documents.
-          <Button onClick={() => setRetry((n) => n + 1)}>Try again</Button>
-        </div>
-      )}
-      {!data && error ? null : !data ? (
-        <Skeleton className="h-40 w-full" />
-      ) : data.rows.length === 0 ? (
-        <EmptyState compact icon={FileText} title="No documents yet" hint="Pages you create show up here." />
-      ) : (
-        <div className="space-y-px">
-          {data.rows.map((d) => <MyDocRow key={d.id} doc={d} onOpen={() => onOpen(d.id)} />)}
-        </div>
-      )}
-    </Card>
-  );
 }
 
 /**
@@ -265,11 +179,7 @@ export function Home() {
               </section>
             )}
 
-            {/* My tasks and My documents side by side; each card is its own
-                grid item, so a short one never strands space beside a tall one
-                on the same row. minmax(0,1fr) keeps long titles from widening
-                a track. */}
-            <div className="mb-8 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="mb-8">
               {(() => {
                 // Only projects this person actually has tasks in, so every
                 // option in the list leads somewhere.
@@ -328,27 +238,7 @@ export function Home() {
                   </Card>
                 );
               })()}
-              <MyDocsCard onOpen={(id) => ws.select(id)} spaceId={spaceId} />
             </div>
-
-            <Card title="Activity">
-                {data.activity.length ? (
-                  <div className="scrollarea max-h-[640px] space-y-px overflow-y-auto">
-                    {data.activity.map((row, i) => (
-                      <ActivityLine
-                        key={`${row.kind}-${row.task_id ?? row.doc_id}-${i}`}
-                        row={row}
-                        onOpen={() => {
-                          if (row.project_id) ws.openProject(row.project_id, row.task_id ?? undefined);
-                          else if (row.doc_id) ws.select(row.doc_id);
-                        }}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <EmptyState compact icon={FileText} title="No activity yet" hint="Edits and comments land here." />
-                )}
-            </Card>
           </>
         )}
       </div>

@@ -373,13 +373,6 @@ export interface Intelligence {
   terminology: { term: string; suggest: string; count: number }[];
 }
 
-export interface MyDocRow {
-  id: string;
-  title: string;
-  icon: string;
-  updated_at: string;
-}
-
 /** An outgoing webhook, as the settings screen sees it. The secret is absent on
  *  purpose: it comes back once, from create or rotate, and never again. */
 export interface WebhookRow {
@@ -465,8 +458,6 @@ export type AdminToken = {
 
 export const docsApi = {
   list: (): Promise<DocRow[]> => req('/docs'),
-  myDocs: (offset: number, limit = 8, spaceId?: string): Promise<{ total: number; rows: MyDocRow[] }> =>
-    req(`/docs/mine?offset=${offset}&limit=${limit}${spaceId ? `&spaceId=${encodeURIComponent(spaceId)}` : ''}`),
   folders: async (): Promise<FolderRow[]> => normalizeFolderRows(await req('/folders')),
   createFolder: (body: { name: string; parentId?: string | null; spaceId?: string }): Promise<FolderRow> =>
     req('/folders', { method: 'POST', body: JSON.stringify(body) }),

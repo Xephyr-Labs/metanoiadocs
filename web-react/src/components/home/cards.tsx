@@ -1,10 +1,8 @@
-import { CheckCircle2, FilePlus2, MessageSquareText, MoreHorizontal, Pencil, Plus } from 'lucide-react';
+import { MoreHorizontal } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { relativeTime } from '../../lib/time';
-import { avatarFor } from '../../lib/avatar';
-import type { ActivityRow, MyTask } from '../../lib/tasksApi';
-import { ActorMark } from '../ui/ActorMark';
+import type { MyTask } from '../../lib/tasksApi';
 import { useDocMenu } from '../../hooks/useDocMenu';
 import { IconButton } from '../ui/IconButton';
 import { Menu } from '../ui/Menu';
@@ -38,7 +36,7 @@ export function DocCard({ doc, onOpen }: {
 }) {
   // A menu cannot live inside the card's own <button>, so the card is a box
   // with the button filling it and the menu sitting on top in the corner.
-  const menu = useDocMenu(doc.id);
+  const menu = useDocMenu(doc.id, { noTrash: true });
   return (
     <div className="group relative h-full">
       <button
@@ -116,46 +114,5 @@ export function TaskBucket({ bucket, tasks, onOpen }: {
         {tasks.map((t) => <TaskLine key={t.id} task={t} onOpen={() => onOpen(t)} />)}
       </div>
     </div>
-  );
-}
-
-const VERB: Record<ActivityRow['kind'], { text: string; icon: typeof Pencil }> = {
-  doc_created: { text: 'created', icon: FilePlus2 },
-  doc_edited: { text: 'edited', icon: Pencil },
-  comment: { text: 'commented on', icon: MessageSquareText },
-  task_created: { text: 'added a task in', icon: Plus },
-  task_done: { text: 'completed a task in', icon: CheckCircle2 },
-};
-
-export function ActivityLine({ row, onOpen }: { row: ActivityRow; onOpen: () => void }) {
-  const { text, icon: Icon } = VERB[row.kind] ?? VERB.doc_edited;
-  const who = row.actor_name || 'Someone';
-  const av = avatarFor(who);
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors duration-120 hover:bg-hover coarse:min-h-11 coarse:py-2.5"
-    >
-      <span
-        className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold leading-none text-white"
-        style={{ background: av.color }}
-      >
-        {av.initials}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm text-ink">
-          <span className="font-medium">{who}</span>
-          <ActorMark kind={row.actor_kind} via={row.via} name={who} className="ml-1" />{' '}
-          <span className="text-muted">{text}</span>{' '}
-          {row.title || 'Untitled'}
-        </span>
-        {row.body && <span className="mt-0.5 block truncate text-2xs text-faint">{row.body}</span>}
-      </span>
-      <span className="flex shrink-0 items-center gap-1.5 text-2xs text-faint">
-        <Icon size={12} />
-        {relativeTime(row.at)}
-      </span>
-    </button>
   );
 }

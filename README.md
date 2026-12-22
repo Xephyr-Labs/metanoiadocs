@@ -38,8 +38,8 @@ One image, one Postgres, one port. `docker compose up -d` and invite the team.
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/home.png" alt="Home dashboard with recent pages, task counts, my tasks and team activity" />
-      <p align="center"><sub><b>Home</b> — what needs you, today's meetings, where you left off, your tasks and documents, what the team just did.</sub></p>
+      <img src="assets/screenshots/home.png" alt="Home with what needs you, recent pages and your tasks" />
+      <p align="center"><sub><b>Home</b> — what needs you, today's meetings, where you left off, and your tasks.</sub></p>
     </td>
     <td width="50%" valign="top">
       <img src="assets/screenshots/board.png" alt="Kanban board with epics, stories and bugs across four columns" />

@@ -225,7 +225,7 @@ export function TopBar() {
           up one level — a sub-page to its parent, a filed page to its folder,
           any other page or folder to Docs, a board to Tasks. Up rather than history.back(), which on a page opened
           from a link would leave the app. */}
-      {isMobile && !topLevel && ws.view !== 'calendar' && ws.view !== 'drive' && (
+      {isMobile && !topLevel && ws.view !== 'calendar' && (
         <IconButton
           icon={<ChevronLeft size={22} />}
           label="Back"

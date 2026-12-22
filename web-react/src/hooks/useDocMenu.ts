@@ -28,12 +28,16 @@ export function useDocMenu(
   {
     onRename,
     extra,
+    noTrash,
   }: {
     onRename?: () => void;
     /** Rows that only make sense where this menu is being drawn — "Add a page
      *  inside" belongs to the tree, not to a card on Home. They sit after the
      *  navigation rows so the shared ones keep the same order everywhere. */
     extra?: MenuItem[];
+    /** A list of recents: Trash there reads as "take it off this list", and
+     *  it takes the page from the whole team. */
+    noTrash?: boolean;
   } = {},
 ): MenuItem[] {
   const ws = useWorkspace();
@@ -92,12 +96,12 @@ export function useDocMenu(
         { icon: Printer, label: 'PDF', onSelect: () => printDoc(id) },
       ],
     },
-    {
+    ...(noTrash ? [] : [{
       icon: Trash2,
-      label: 'Delete',
+      label: 'Move to Trash',
       danger: true,
       separatorBefore: true,
       onSelect: () => ws.deletePage(id),
-    },
+    }]),
   ];
 }

@@ -7,7 +7,7 @@
  *       hairline so navigation and chrome are not one undifferentiated field.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Columns3, Download, FolderOpen, Hash, Inbox, LayoutTemplate, MoreHorizontal, Plus, Tags, Upload, Zap } from 'lucide-react';
+import { ChevronDown, Columns3, Download, FolderOpen, Hash, Inbox, LayoutTemplate, MoreHorizontal, Plus, Tags, Upload, Workflow, Zap } from 'lucide-react';
 import { useWorkspace } from '../../store/workspace';
 import { showDatabase } from '../../lib/route';
 import { tasksApi, VIEW_KINDS, type RowTemplateRow, type TaskRow, type TaskStatus, type ViewKind } from '../../lib/tasksApi';
@@ -312,6 +312,7 @@ export function ProjectView() {
                 { icon: Tags, label: 'Task types…', onSelect: () => setKindsOpen(true) },
                 { icon: Columns3, label: 'Properties…', onSelect: () => setPropsOpen(true) },
                 { icon: Zap, label: 'Automations…', onSelect: () => setAutoOpen(true) },
+                { icon: Workflow, label: 'All workflows', onSelect: ws.openWorkflows },
                 { icon: Hash, label: isData ? 'Row key…' : 'Task key…', onSelect: () => setKeyOpen(true) },
                 { icon: LayoutTemplate, label: isData ? 'Row templates…' : 'Task templates…', onSelect: () => setRowTemplatesOpen(true) },
                 { icon: Inbox, label: 'Intake form…', onSelect: () => setFormOpen(true) },

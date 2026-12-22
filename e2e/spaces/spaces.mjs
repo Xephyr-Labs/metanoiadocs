@@ -60,10 +60,8 @@ async function open(who, path = '/', space = null) {
     try {
       // The space the switcher starts in, set once per context.
       if (sp && !sessionStorage.getItem('e2e-space')) { localStorage.setItem('mn-space', sp); sessionStorage.setItem('e2e-space', '1'); }
-      // No saved Tasks filter (the first visit would narrow to "assigned to me"),
-      // and no folded sidebar sections (Templates starts folded).
+      // No saved Tasks filter (the first visit would narrow to "assigned to me").
       if (!localStorage.getItem('mn-filters-all')) localStorage.setItem('mn-filters-all', '[]');
-      if (!localStorage.getItem('mn.sidebar.v1')) localStorage.setItem('mn.sidebar.v1', '{"collapsed":[]}');
     } catch { /* fine */ }
   }, space);
   const page = await ctx.newPage();
@@ -374,7 +372,10 @@ await step('13', async () => {
   await maya.post(`/api/docs/${tpl.id}/template`, { isTemplate: true });
   const offered = async (who, space = null) => {
     const b = await open(who, '/', space);
-    const n = await b.side.locator('button[title="New page from Launch template"]').count();
+    await b.side.getByRole('button', { name: 'New', exact: true }).click();
+    await b.page.getByRole('menuitem', { name: 'From a template' }).click();
+    await b.page.getByRole('menuitem', { name: 'Meeting Notes' }).waitFor();
+    const n = await b.page.getByRole('menuitem', { name: 'Launch template' }).count();
     await b.ctx.close();
     return n > 0;
   };

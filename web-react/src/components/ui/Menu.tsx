@@ -92,7 +92,7 @@ function Rows({ items }: { items: MenuItem[] }) {
           ) : (
             <DM.Item
               className={itemCls(it.danger)}
-              role={it.checked === undefined ? undefined : 'menuitemcheckbox'}
+              role={it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
               aria-checked={it.checked}
               onSelect={(e) => {
                 // Radix closes the menu unless the select event is defaulted.

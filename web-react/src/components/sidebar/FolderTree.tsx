@@ -69,7 +69,7 @@ function DocumentRow({ id, depth }: { id: PageId; depth: number }) {
     ],
   });
   if (!page) return null;
-  const selected = ws.currentId === id;
+  const selected = ws.view === 'doc' && ws.currentId === id;
   // Children are in the store already — a nested page left the top level to be
   // here, so opening this row costs no round trip. Expansion lives in the store
   // too, which is what lets a drop open its new parent.

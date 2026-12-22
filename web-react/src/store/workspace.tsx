@@ -21,7 +21,6 @@ import { folderChain } from '../lib/folderPath';
 import { useDocSaveTick } from '../lib/docSignal';
 import { placeAt } from '../lib/reorder';
 import { keepExpanded, nestByParent } from '../lib/pageTree';
-import { panelClosed, setPanelClosed } from '../lib/sidebarPrefs';
 import type { Template } from '../data/templates';
 import type { EditorMode, Folder, Page, PageId, Tag, Verification } from '../lib/types';
 
@@ -134,7 +133,6 @@ interface WorkspaceState {
   sidebarCollapsed: boolean;
   /** The tree beside the rail is put away and only the icons are left. Distinct
    *  from sidebarCollapsed, which takes the whole column including the rail. */
-  panelCollapsed: boolean;
   sidebarWidth: number;
   mobileDrawerOpen: boolean;
   rightPanel: RightTab | null;
@@ -198,7 +196,6 @@ interface WorkspaceState {
   setTagFilter: (tagIds: string[]) => void;
 
   setSidebarCollapsed: (v: boolean) => void;
-  setPanelCollapsed: (v: boolean) => void;
   setSidebarWidth: (w: number) => void;
   setMobileDrawer: (v: boolean) => void;
   setRightPanel: (t: RightTab | null) => void;
@@ -359,17 +356,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   // Filled in below, once the per-space lists are derived; reorderPage reads it.
   const spaceTreesRef = useRef(new Map<string, SpaceTree>());
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  // Lives here rather than in the Sidebar because the app shell animates the
-  // column's width, so the shell has to know which width it is animating to.
-  const [panelCollapsed, setPanelCollapsedState] = useState(panelClosed);
-  const setPanelCollapsed = useCallback((v: boolean) => {
-    setPanelCollapsedState(v);
-    setPanelClosed(v);
-  }, []);
-  // 316 = a 260px panel beside the 56px icon rail. The number counts the rail,
-  // so it moves with it: left at 332 the collapsed rail would have handed its
-  // 16px to the panel, which is not where that width was measured.
-  const [sidebarWidth, setSidebarWidth] = useState(316);
+  const [sidebarWidth, setSidebarWidth] = useState(260);
   const [mobileDrawerOpen, setMobileDrawer] = useState(false);
   const [rightPanel, setRightPanel] = useState<RightTab | null>(null);
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
@@ -1222,8 +1209,16 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const deletePage = useCallback((id: PageId) => {
     const snapshot = pagesRef.current;
-    if (!snapshot[id]) return;
-    docsApi.remove(id).then(refresh).catch(() => refresh());
+    const page = snapshot[id];
+    if (!page) return;
+    // The team shares templates, so trashing one takes it from everybody.
+    if (page.isTemplate && !window.confirm(`"${page.title || 'Untitled'}" is a template the team uses. Move it to Trash for everyone?`)) return;
+    docsApi.remove(id)
+      .then(() => {
+        toast(`Moved "${page.title || 'Untitled'}" to Trash.`, { label: 'Undo', onSelect: () => { void restorePage(id); } });
+        return refresh();
+      })
+      .catch(() => { toast('Could not move that page to Trash.'); return refresh(); });
     // Optimistic local removal of the doc (children re-parent to root, matching
     // the server's soft-delete behavior).
     setPages((p) => {
@@ -1253,7 +1248,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       if (survivor) showDoc(survivor, { replace: true });
       else showHome({ replace: true });
     }
-  }, [refresh]);
+  }, [refresh, restorePage]);
 
   const toggleTheme = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), []);
 
@@ -1383,12 +1378,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       currentId, currentPage, loading, error, workspaceId,
       historyDocId, openHistory, closeHistory,
       view, activeProjectId, activeFolderId, openHome, openTasks, openAllDocs, openCalendar, openWorkflows, openDrive, openProject, createTaskIn, pendingTaskId, clearPendingTask, pendingViewId: activeViewId, clearPendingView, openFolder, activeSpaceId, openSpace, projects, refreshProjects, spaces, refreshSpaces, moveToSpace, joinSpace, leaveSpace, createSpace, spaceTrees, currentSpaceId, switchSpace,
-      sidebarCollapsed, panelCollapsed, sidebarWidth, mobileDrawerOpen, rightPanel, paletteOpen, shareOpen,
+      sidebarCollapsed, sidebarWidth, mobileDrawerOpen, rightPanel, paletteOpen, shareOpen,
       settingsOpen, trashOpen, inboxOpen, shortcutsOpen, captureOpen, mode, fullWidth, theme,
       refresh, select, toggleExpand, toggleFavorite, toggleLove, setVerification, toggleFolderFavorite, setVisibility, rename, applyTitleFromEditor,
       createPage, createDesign, movePage, createChildPage, reorderPage, linkPage, reorderFolder, moveFolder, createFolder, renameFolder, setFolderColor, setIcon, toggleFolder, deleteFolder, createFromTemplate, docTemplates, createFromPage, setTemplate, importFiles, deletePage, restorePage,
       refreshTags, addTagToPage, removeTagFromPage, deleteTag, setTagFilter,
-      setSidebarCollapsed, setPanelCollapsed, setSidebarWidth, setMobileDrawer, setRightPanel, setPaletteOpen, setShortcutsOpen, setCaptureOpen,
+      setSidebarCollapsed, setSidebarWidth, setMobileDrawer, setRightPanel, setPaletteOpen, setShortcutsOpen, setCaptureOpen,
       setShareOpen, setSettingsOpen, setTrashOpen, setInboxOpen, setMode, setFullWidth, toggleTheme,
     }),
     [
@@ -1399,7 +1394,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       currentId, currentPage, loading, error, workspaceId,
       historyDocId, openHistory, closeHistory,
       view, activeProjectId, activeFolderId, openHome, openTasks, openAllDocs, openCalendar, openWorkflows, openDrive, openProject, createTaskIn, pendingTaskId, clearPendingTask, activeViewId, clearPendingView, openFolder, activeSpaceId, openSpace, projects, refreshProjects, spaces, refreshSpaces, moveToSpace, joinSpace, leaveSpace, createSpace, spaceTrees, currentSpaceId, switchSpace,
-      sidebarCollapsed, panelCollapsed, sidebarWidth, mobileDrawerOpen, rightPanel, paletteOpen, shareOpen,
+      sidebarCollapsed, sidebarWidth, mobileDrawerOpen, rightPanel, paletteOpen, shareOpen,
       settingsOpen, trashOpen, inboxOpen, shortcutsOpen, captureOpen, mode, fullWidth, theme,
       refresh, select, toggleExpand, toggleFavorite, toggleLove, setVerification, toggleFolderFavorite, setVisibility, rename, applyTitleFromEditor,
       createPage, createDesign, movePage, createChildPage, reorderPage, linkPage, reorderFolder, moveFolder, createFolder, renameFolder, setFolderColor, setIcon, toggleFolder, deleteFolder, createFromTemplate, docTemplates, createFromPage, setTemplate, importFiles, deletePage, restorePage,

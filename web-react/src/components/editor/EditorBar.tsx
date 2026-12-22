@@ -285,7 +285,7 @@ export function EditorBar({ editor, mode, design, onMode, fullWidth, onFullWidth
           <DM.Portal><DM.Content sideOffset={5} className="z-50 min-w-40 rounded-lg border border-line bg-panel p-1 shadow-lg">
             {CONTEXTUAL_ACTIONS.map(action => <DM.Item key={action.id} onSelect={() => {
               requestContextualAi({ action: action.id, selection: selectedText, docId: ws.currentPage!.id, title: ws.currentPage!.title });
-              ws.setRightPanel('ai'); ws.setPanelCollapsed(false);
+              ws.setRightPanel('ai');
             }} className="cursor-pointer rounded-md px-2.5 py-1.5 text-sm text-ink outline-none focus:bg-hover">{action.label}</DM.Item>)}
           </DM.Content></DM.Portal>
         </DM.Root>

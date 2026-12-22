@@ -5,7 +5,7 @@
  *         empty workspace · filtered to unfiled · sorted
  */
 import { useMemo, useRef, useState } from 'react';
-import { FileText, FolderOpen, MoreHorizontal, Search } from 'lucide-react';
+import { ChevronDown, FileText, FolderOpen, HardDrive, MoreHorizontal, Search, Tag as TagIcon, Trash2 } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { folderChain } from '../../lib/folderPath';
 import { swatch } from '../../lib/tagColors';
@@ -26,6 +26,9 @@ import { inSpacePick, type SpaceFilter } from '../../lib/spaceTree';
 import { pageFrame, pageTitle } from '../ui/styles';
 
 type Sort = 'updated' | 'title' | 'folder';
+type Scope = 'all' | 'mine' | 'unfiled';
+
+const tagDot = (color: string) => () => <span aria-hidden className={cn('mx-0.5 h-2.5 w-2.5 shrink-0 rounded-full', swatch(color).dot)} />;
 
 /** A task's page belongs to a database row and is reached through it; a
  *  hundred of them in this list would bury the documents people wrote. */
@@ -49,7 +52,7 @@ export function AllDocsView() {
   const ws = useWorkspace();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('updated');
-  const [scope, setScope] = useState<'all' | 'unfiled'>('all');
+  const [scope, setScope] = useState<Scope>('all');
   // Follows the space you are in until you pick another.
   const [pick, setSpaces] = useState<SpaceFilter | null>(null);
   const spaces = pick ?? (ws.currentSpaceId || 'joined');
@@ -66,6 +69,7 @@ export function AllDocsView() {
       if (!listable(p)) return false;
       if (!inSpacePick(p.spaceId, spaces, ws.currentSpaceId, ws.spaces)) return false;
       if (scope === 'unfiled' && (p.folderId || p.parentId)) return false;
+      if (scope === 'mine' && p.role !== 'owner') return false;
       if (!q) return true;
       return (p.title || 'Untitled').toLowerCase().includes(q)
         || p.tags.some((t) => t.name.toLowerCase().includes(q));
@@ -91,14 +95,20 @@ export function AllDocsView() {
   return (
     <div ref={scroller} className="scrollarea h-full overflow-y-auto bg-canvas">
       <div className={pageFrame}>
-        <header className="mb-5">
-          <h1 className={pageTitle}>
-            All documents
-          </h1>
-          <p className="mt-0.5 text-sm text-muted">
-            {rows.length} of {total}
-            {unfiled > 0 && <> · {unfiled} not filed anywhere</>}
-          </p>
+        <header className="mb-5 flex items-start justify-between gap-3">
+          <div>
+            <h1 className={pageTitle}>
+              All documents
+            </h1>
+            <p className="mt-0.5 text-sm text-muted">
+              {rows.length} of {total}
+              {unfiled > 0 && <> · {unfiled} not filed anywhere</>}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button variant="ghost" size="sm" leftIcon={<HardDrive size={14} />} onClick={ws.openDrive}>Drive</Button>
+            <Button variant="ghost" size="sm" leftIcon={<Trash2 size={14} />} onClick={() => ws.setTrashOpen(true)}>Trash</Button>
+          </div>
         </header>
 
         <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -113,11 +123,26 @@ export function AllDocsView() {
             />
           </label>
           <SpaceChip value={spaces} onChange={setSpaces} />
+          {ws.allTags.length > 0 && (
+            <Menu
+              align="start"
+              items={ws.allTags.map((t) => ({
+                icon: tagDot(t.color),
+                label: t.count ? `${t.name} (${t.count})` : t.name,
+                onSelect: () => ws.setTagFilter([t.id]),
+              }))}
+              trigger={
+                <button type="button" className="mn-hit flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs text-muted ring-1 ring-inset ring-line transition-colors duration-120 hover:bg-hover hover:text-ink">
+                  <TagIcon size={14} /> Tags <ChevronDown size={12} />
+                </button>
+              }
+            />
+          )}
           <SegmentedControl
             aria-label="Which documents"
             value={scope}
-            onChange={(v) => setScope(v as 'all' | 'unfiled')}
-            segments={[{ value: 'all', label: 'All' }, { value: 'unfiled', label: 'Unfiled' }]}
+            onChange={(v) => setScope(v as Scope)}
+            segments={[{ value: 'all', label: 'All' }, { value: 'mine', label: 'Mine' }, { value: 'unfiled', label: 'Unfiled' }]}
           />
           <SegmentedControl
             aria-label="Sort"
@@ -140,9 +165,10 @@ export function AllDocsView() {
               </div>
             ) : undefined}
             icon={FileText}
-            title={query ? 'Nothing matches' : scope === 'unfiled' ? 'Everything is filed' : 'No documents yet'}
+            title={query ? 'Nothing matches' : scope === 'mine' ? 'No pages of yours here' : scope === 'unfiled' ? 'Everything is filed' : 'No documents yet'}
             hint={
               query ? 'Try a shorter word, or a tag.'
+                : scope === 'mine' ? 'Pages you create show up here.'
                 : scope === 'unfiled' ? 'Every page lives in a folder or under another page.'
                 : 'Create your first page to start writing.'
             }
