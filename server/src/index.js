@@ -3354,7 +3354,8 @@ async function createCommentNotifications({ commentId, docId, body, actor, menti
     // run carrying what was actually said, which the runner on someone's own
     // machine claims. Mailing a machine and leaving the request unanswered is
     // the failure this branch exists to prevent.
-    const agents = rows.filter((r) => r.account === 'agent');
+    // Not one naming itself, or its own answer would queue its next run.
+    const agents = rows.filter((r) => r.account === 'agent' && r.id !== actor.id);
     if (agents.length) {
       const { rows: task } = await pool.query(
         'SELECT id FROM tasks WHERE doc_id = $1 AND deleted_at IS NULL LIMIT 1', [docId]);
@@ -3363,6 +3364,7 @@ async function createCommentNotifications({ commentId, docId, body, actor, menti
           agentId: agent.id,
           taskId: task[0]?.id ?? null,
           docId,
+          commentId,
           triggerKind: 'mention',
           prompt: body,
           requestedBy: actor.id,
