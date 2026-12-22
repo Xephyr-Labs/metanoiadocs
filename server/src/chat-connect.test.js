@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import express from 'express';
 
-import { chatTarget, chatTokenMay, embedCookie, embedPath, registerChatRoutes, sendChat } from './chat-connect.js';
+import { chatTarget, chatTokenMay, embedCookie, embedPath, registerChatRoutes, sendChat, excerpt } from './chat-connect.js';
 import { signPayload } from './webhooks.js';
 
 const secret = 's'.repeat(32);
@@ -87,4 +87,11 @@ test('linking: signed in, confirmed, then a code that works once and only with t
     assert.equal(inserts[0][4], 'chat');
     assert.equal((await token(code, secret)).status, 400);
   } finally { srv.close(); }
+});
+
+test('a preview reads as text, not markdown', () => {
+  assert.equal(excerpt('We launch on **Friday**. See [the plan](https://x.y/z).\n\n## Before\n\n- [ ] Check `forms`\n> Quote'), 'We launch on Friday. See the plan. Before Check forms Quote');
+  assert.equal(excerpt('2 * 3 - 1, C# and snake_case stay'), '2 * 3 - 1, C# and snake_case stay');
+  assert.equal(excerpt(null), '');
+  assert.equal(excerpt('x'.repeat(500)).length, 220);
 });

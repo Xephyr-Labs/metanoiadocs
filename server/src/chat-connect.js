@@ -66,6 +66,15 @@ export function chatTarget(href, baseUrl) {
   return null;
 }
 
+/** The first words of a page. One made from markdown keeps its marks in search_text until someone edits it. */
+export function excerpt(text, max = 220) {
+  return String(text || '')
+    .replace(/!?\[([^\]]*)\]\([^)\s]*\)/g, '$1')
+    .replace(/^\s*(?:#{1,6}|[-*+>])\s+(?:\[[ xX]\]\s+)?/gm, '')
+    .replace(/\*\*|__|~~|`+/g, '')
+    .replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
 /** An address inside the app a side panel may start at. Never another origin. */
 export function embedPath(to) {
   const s = String(to || '/');
@@ -216,11 +225,11 @@ export function registerChatRoutes(app, {
     if (t.docId) {
       if (!(await grantOn(t.docId, req.user.id))) return none();
       const { rows: [d] } = await pool.query(
-        `SELECT d.title, d.icon, d.updated_at, left(d.search_text, 220) AS excerpt, f.name AS folder, coalesce(u.name, u.email) AS by_name
+        `SELECT d.title, d.icon, d.updated_at, left(d.search_text, 1000) AS text, f.name AS folder, coalesce(u.name, u.email) AS by_name
            FROM docs d LEFT JOIN folders f ON f.id = d.folder_id LEFT JOIN users u ON u.id = d.updated_by
           WHERE d.id = $1 AND d.deleted_at IS NULL`, [t.docId]);
       if (!d) return none();
-      return res.json({ type: 'page', title: d.title, icon: d.icon, excerpt: d.excerpt, folder: d.folder, updatedAt: d.updated_at, updatedBy: d.by_name });
+      return res.json({ type: 'page', title: d.title, icon: d.icon, excerpt: excerpt(d.text), folder: d.folder, updatedAt: d.updated_at, updatedBy: d.by_name });
     }
     if (t.taskId) {
       const { rows: [k] } = await pool.query(
