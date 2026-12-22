@@ -28,6 +28,8 @@ export type RightTab = 'intel' | 'comments' | 'outline' | 'details' | 'ai';
 
 /** Which surface fills the main column. Cheaper than a router for five screens. */
 export type View = 'home' | 'doc' | 'project' | 'folder' | 'tasks' | 'docs' | 'space' | 'calendar' | 'drive' | 'workflows';
+/** Where '/' leads. Inside a chat's side panel people come for a document, so it is the list of them. */
+const START_VIEW: View = window.self !== window.top ? 'docs' : 'home';
 
 /** What one space's section in the sidebar draws. */
 export interface SpaceTree {
@@ -313,7 +315,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [workspaceId] = useState('ws-metanoia');
   // Sign-in lands on the dashboard, never inside a document. currentId is still
   // restored below so Home can offer "continue where you left off".
-  const [view, setView] = useState<View>('home');
+  const [view, setView] = useState<View>(START_VIEW);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [pendingTaskId, setPendingTaskId] = useState<string | null>(null);
   const [activeViewId, setActiveViewId] = useState<string | null>(null);
@@ -454,7 +456,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setPendingTaskId(taskId);
         setView('project');
       } else {
-        setView('home');
+        setView(START_VIEW);
       }
       // A version-history takeover is tied to the page underneath it; going
       // back should leave it, not strand it over whatever loads next.

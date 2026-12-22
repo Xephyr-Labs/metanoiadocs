@@ -75,6 +75,7 @@ import { markStale, markStaleBy, registerVerifyRoutes, startVerifyReviews, verif
 import { registerPushRoutes, sendPush } from './push.js';
 import { linkFor } from './push-rules.js';
 import { registerFolderRoutes, visibleFolder } from './folders-routes.js';
+import { EMBED_COOKIE, chatTokenMay, embedCookie, initChatConnect, registerChatRoutes } from './chat-connect.js';
 import { registerSpaceMoveRoutes, inTransaction, spaceOf, spaceForNew, reparentInto, OWNED_PAGE } from './space-move.js';
 import { registerSpaceRoutes } from './spaces-routes.js';
 import { registerWebhookRoutes, emit, startWebhookWorker } from './webhooks.js';
@@ -120,6 +121,7 @@ const STALE_MONTHS = Number(process.env.STALE_MONTHS || 6);
 await initSchema();
 await initSemantic();
 await initExternal();
+await initChatConnect();
 // Before the server listens: see data-migrations.js.
 await runDataMigrations(pool);
 
@@ -200,7 +202,9 @@ app.get('/health', async (_req, res) => {
 registerMcpRoute(app, { requireUser, port: PORT });
 
 function sessionToken(req) {
-  return cookie.parse(req.headers.cookie || '')[COOKIE] || null;
+  // A page open in a chat's side panel has only the panel's own cookie (chat-connect.js).
+  const c = cookie.parse(req.headers.cookie || '');
+  return c[COOKIE] || c[EMBED_COOKIE] || null;
 }
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -222,10 +226,12 @@ async function userForRequest(req) {
     return owner ? { ...owner, agent_run: run } : null;
   }
   const { rows } = await pool.query(
-    `SELECT u.*, t.id AS token_id, t.trusted AS token_trusted FROM api_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = $1`,
+    `SELECT u.*, t.id AS token_id, t.trusted AS token_trusted, t.scope AS token_scope FROM api_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = $1`,
     [sha256(m[1].trim())]
   );
   if (!rows[0]) return null;
+  if (rows[0].token_scope === 'chat' && !(await chatTokenMay(req))) return null;
+  delete rows[0].token_scope;
   pool.query('UPDATE api_tokens SET last_used_at = now() WHERE token_hash = $1', [sha256(m[1].trim())]).catch(() => {});
   return rows[0];
 }
@@ -422,9 +428,10 @@ app.get('/api/auth/verify', async (req, res) => {
 });
 
 app.post('/api/auth/logout', async (req, res) => {
-  const t = sessionToken(req);
-  if (t) await pool.query('DELETE FROM sessions WHERE token = $1', [t]);
-  res.setHeader('Set-Cookie', cookie.serialize(COOKIE, '', { path: '/', maxAge: 0 }));
+  // Both, or signing out would fall back to a side panel's session on the same site.
+  const c = cookie.parse(req.headers.cookie || '');
+  await pool.query('DELETE FROM sessions WHERE token = ANY($1)', [[c[COOKIE], c[EMBED_COOKIE]].filter(Boolean)]);
+  res.setHeader('Set-Cookie', [cookie.serialize(COOKIE, '', { path: '/', maxAge: 0 }), embedCookie('', 0)]);
   res.json({ ok: true });
 });
 
@@ -3437,6 +3444,7 @@ async function createCommentNotifications({ commentId, docId, body, actor, menti
       body: snippet,
       tag: rowId,
       docId,
+      chat: true,
     }).catch((e) => console.error('[push] comment:', e.message));
     // The inbox row is the point of a self-tag; an email about your own comment
     // arriving in your own mailbox is not.
@@ -3519,6 +3527,7 @@ async function notifyDocMentions(docId, state, actorId) {
       body: `Mentioned you in ${docTitle}`,
       tag: rowId,
       docId,
+      chat: true,
     }).catch((e) => console.error('[push] mention:', e.message));
     if (self) continue;
     sendNotificationEmail(
@@ -3644,7 +3653,7 @@ async function notifyUser({ userId, actor, docId, commentId = null, suggestionId
     [rowId, userId, actor.id, actorName, docId, commentId, suggestionId, kind, String(body || '').slice(0, 280)]
   );
   const heading = title || `${actorName} ${NOTIFY_VERBS[kind] || 'updated'} "${docTitle}"`;
-  sendPush(userId, { title: heading, body: String(body || '').slice(0, 280), tag: rowId, docId, suggestionId, kind })
+  sendPush(userId, { title: heading, body: String(body || '').slice(0, 280), tag: rowId, docId, suggestionId, kind, chat: true })
     .catch((e) => console.error('[push] notify:', e.message));
   const { rows: [u] } = await pool.query('SELECT email FROM users WHERE id = $1', [userId]);
   if (u?.email) sendNotificationEmail(u.email, heading, String(body || '').slice(0, 280), `${BASE_URL}${linkFor({ docId, suggestionId, kind })}`);
@@ -3720,6 +3729,12 @@ registerGitHubRoutes(app, { requireUser, needsPerson, wrap, pool, grantOn });
 registerVerifyRoutes(app, { requireUser, wrap, editGrant, grantOn, untrusted });
 registerPushRoutes(app, { requireUser, wrap });
 registerFolderRoutes(app, { requireUser, wrap });
+app.use('/connect/chat', express.urlencoded({ extended: false, limit: '10kb' }));
+registerChatRoutes(app, {
+  requireUser, requireAdmin, wrap, grantOn, createDocRow, createTaskRow, ensureTaskPage, visibleFolder, baseUrl: BASE_URL,
+  spaceForFolder: async (folderId) => spaceForNew(pool, { folderSpace: await spaceOf(pool, 'folder', folderId) }),
+  sessionUser: (req) => userForSession(sessionToken(req)),
+});
 registerSpaceMoveRoutes(app, { requireUser, wrap, editGrant });
 registerSpaceRoutes(app, { requireUser, wrap });
 registerWebhookRoutes(app, { requireUser, requireAdmin, wrap });
@@ -4049,7 +4064,7 @@ server.on('upgrade', async (request, socket, head) => {
       });
     }
 
-    const token = cookie.parse(request.headers.cookie || '')[COOKIE]
+    const token = sessionToken(request)
       || reqUrl.searchParams.get('token');
     const user = await userForSession(token);
     if (!user) return socket.destroy();

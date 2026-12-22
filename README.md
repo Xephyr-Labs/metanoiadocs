@@ -136,6 +136,7 @@ One image, one Postgres, one port. `docker compose up -d` and invite the team.
 <br/>
 
 - **Your Google Calendar** — each person connects their own calendar; nobody sees anyone else's. Off until an admin adds a Google OAuth client and the server has `CALENDAR_TOKEN_KEY` — see [docs/GOOGLE-CALENDAR.md](docs/GOOGLE-CALENDAR.md).
+- **Your team chat** — open pages beside a conversation, turn messages into tasks and pages, and get mentions as direct messages. Mattermost today; see [docs/TEAM-CHAT.md](docs/TEAM-CHAT.md).
 - **Calendar page** — day, week and month views of your primary calendar, in your profile's time zone, with a current-time line. Declined meetings stay visible, struck through, so you can change your answer.
 - **Invites** — click or drag an empty slot to make a meeting: teammates or any email address, a description, and a Google Meet link if you want one. Google sends the invites. Edit or cancel a meeting you organised (one occurrence of a repeating one); accept, decline or say maybe to one you were invited to.
 - **Meeting notes** — Start notes on any meeting makes a private page for it. Make tasks turns its to-do lines into tasks; Suggest tasks asks Ask AI and creates only the ones you accept.
