@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanConfig, VIEW_KINDS } from './views.js';
+import { cleanConfig, SEED, VIEW_KINDS } from './views.js';
 
 test('cleanConfig keeps the shapes the view engines read', () => {
   const out = cleanConfig({
@@ -43,6 +43,10 @@ test('cleanConfig refuses anything that is not an object', () => {
   assert.deepEqual(cleanConfig({}), {});
 });
 
-test('the seeded view kinds are the ones the client can render', () => {
+test('a new database starts with board and table, a data one with table', () => {
+  assert.deepEqual(SEED, { tasks: ['board', 'table'], data: ['table'] });
+});
+
+test('the view kinds are the ones the client can render', () => {
   assert.deepEqual(VIEW_KINDS, ['backlog', 'board', 'table', 'gantt', 'calendar', 'gallery', 'dashboard', 'chart']);
 });

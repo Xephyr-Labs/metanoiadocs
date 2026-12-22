@@ -4,7 +4,6 @@ import { nestByParent } from '../../lib/pageTree';
 import { type SpaceRow } from '../../lib/spacesApi';
 import { tasksApi, type ProjectMode, type ProjectRow } from '../../lib/tasksApi';
 import { toast } from '../../lib/toast';
-import type { RailSection } from '../../lib/sidebarPrefs';
 import { useWorkspace } from '../../store/workspace';
 import { Menu } from '../ui/Menu';
 import { rowAction } from '../ui/styles';
@@ -16,7 +15,7 @@ const emptyRow =
 
 /**
  * The space you are in, as the sidebar draws it: the same Pinned, Projects,
- * Folders and Designs blocks it has always drawn, cut to this space. There is
+ * Pages and Designs blocks it has always drawn, cut to this space. There is
  * no header: the switcher at the top of the sidebar names the space and holds
  * its menu, as a Notion workspace's does.
  *
@@ -24,9 +23,8 @@ const emptyRow =
  * row shows it — undefined = none, null = a new top-level database in this
  * space, a string = a new sub-database of that project id.
  */
-export function SpaceSection({ space, shows, collapsed, onToggle }: {
+export function SpaceSection({ space, collapsed, onToggle }: {
   space: SpaceRow;
-  shows: (s: RailSection) => boolean;
   collapsed: Set<string>;
   onToggle: (key: string) => void;
 }) {
@@ -100,7 +98,7 @@ export function SpaceSection({ space, shows, collapsed, onToggle }: {
   return (
     <section className="mb-5">
         <div>
-          {shows('docs') && pinned > 0 && tree && (
+          {pinned > 0 && tree && (
             <div className="mb-3">
               <CollapsibleSection collapsed={collapsed} onToggle={onToggle} sectionKey="pinned" label="Pinned" count={pinned}>
                 <div className="space-y-px">
@@ -113,46 +111,44 @@ export function SpaceSection({ space, shows, collapsed, onToggle }: {
             </div>
           )}
 
-          {shows('projects') && (
-            <div className="mb-3">
-              <SectionLabel
-                action={
-                  <Menu
-                    align="end"
-                    trigger={<button type="button" className={rowAction} aria-label={`New database in ${space.name}`}><Plus size={14} /></button>}
-                    items={[
-                      { icon: KanbanSquare, label: 'New database', onSelect: () => startNaming(null, 'tasks') },
-                      { icon: Table2, label: 'New data database', onSelect: () => startNaming(null, 'data') },
-                    ]}
-                  />
-                }
-              >
-                Projects
-              </SectionLabel>
-              {projectTree.count || namingParent !== undefined ? (
-                <div className="space-y-px">
-                  <ProjectRows
-                    parentId={null}
-                    depth={0}
-                    roots={projectTree.roots}
-                    childrenOf={projectTree.childrenOf}
-                    namingParent={namingParent}
-                    onNewUnder={startNaming}
-                    onArchive={archiveProject}
-                    onSetMode={setProjectMode}
-                    onCommitName={createProject}
-                    onCancelName={() => setNamingParent(undefined)}
-                  />
-                </div>
-              ) : (
-                <button onClick={() => startNaming(null, 'tasks')} className={emptyRow}>
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center"><Plus size={14} /></span> New project
-                </button>
-              )}
-            </div>
-          )}
+          <div className="mb-3">
+            <SectionLabel
+              action={
+                <Menu
+                  align="end"
+                  trigger={<button type="button" className={rowAction} aria-label={`New database in ${space.name}`}><Plus size={14} /></button>}
+                  items={[
+                    { icon: KanbanSquare, label: 'New database', onSelect: () => startNaming(null, 'tasks') },
+                    { icon: Table2, label: 'New data database', onSelect: () => startNaming(null, 'data') },
+                  ]}
+                />
+              }
+            >
+              Projects
+            </SectionLabel>
+            {projectTree.count || namingParent !== undefined ? (
+              <div className="space-y-px">
+                <ProjectRows
+                  parentId={null}
+                  depth={0}
+                  roots={projectTree.roots}
+                  childrenOf={projectTree.childrenOf}
+                  namingParent={namingParent}
+                  onNewUnder={startNaming}
+                  onArchive={archiveProject}
+                  onSetMode={setProjectMode}
+                  onCommitName={createProject}
+                  onCancelName={() => setNamingParent(undefined)}
+                />
+              </div>
+            ) : (
+              <button onClick={() => startNaming(null, 'tasks')} className={emptyRow}>
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center"><Plus size={14} /></span> New project
+              </button>
+            )}
+          </div>
 
-          {shows('docs') && tree && (
+          {tree && (
             <div className="mb-3">
               <SectionLabel
                 action={
@@ -161,7 +157,7 @@ export function SpaceSection({ space, shows, collapsed, onToggle }: {
                   </button>
                 }
               >
-                Folders
+                Pages
               </SectionLabel>
               {tree.folderRootIds.length || tree.unfiledIds.length ? (
                 <FolderTree roots={tree.folderRootIds} unfiled={tree.unfiledIds} />
@@ -174,8 +170,9 @@ export function SpaceSection({ space, shows, collapsed, onToggle }: {
           )}
 
           {/* Designs are documents that open on the canvas, so they also show
-              up in folders and search — this is the shortcut to them. */}
-          {shows('designs') && tree && (
+              up in folders and search — this is the shortcut to them. Drawn
+              once there is one; "New" at the top of the sidebar makes the first. */}
+          {tree && tree.designIds.length > 0 && (
             <div>
               <SectionLabel
                 action={
@@ -186,13 +183,7 @@ export function SpaceSection({ space, shows, collapsed, onToggle }: {
               >
                 Designs
               </SectionLabel>
-              {tree.designIds.length ? (
-                <div className="space-y-px">{tree.designIds.map((id) => <DocRow key={id} id={id} />)}</div>
-              ) : (
-                <button onClick={() => { ws.createDesign(sid); }} className={emptyRow}>
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center"><Plus size={14} /></span> New design
-                </button>
-              )}
+              <div className="space-y-px">{tree.designIds.map((id) => <DocRow key={id} id={id} />)}</div>
             </div>
           )}
         </div>

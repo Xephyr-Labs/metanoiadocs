@@ -11,15 +11,12 @@ import { cleanChart } from './chart.js';
 
 export const VIEW_KINDS = ['backlog', 'board', 'table', 'gantt', 'calendar', 'gallery', 'dashboard', 'chart'];
 
-/** The views a database starts with: the six tabs it has always shown, now as
- *  real rows so each can be filtered, sorted and grouped on its own. A data
- *  database has no status, people or schedule, so three of them would be
- *  empty furniture. */
-// Dashboard is a kind, not a seeded tab: a database's first screen should be
-// its rows, and a new one has nothing to chart. It is one click from the "+".
-const SEED = {
-  tasks: ['backlog', 'board', 'table', 'gantt', 'calendar', 'gallery'],
-  data: ['table', 'calendar', 'gallery'],
+/** The views a database starts with. Every other kind is one click from the
+ *  "+": six tabs on an empty project was five more than anyone had asked for.
+ *  Only a database with no saved views is seeded, so existing ones keep theirs. */
+export const SEED = {
+  tasks: ['board', 'table'],
+  data: ['table'],
 };
 
 const LABEL = {

@@ -37,7 +37,7 @@ function Row({ id, depth }: { id: PageId; depth: number }) {
   });
   const kids = useShowMore(page?.children ?? [], ws.currentId);
   if (!page) return null;
-  const selected = ws.currentId === id;
+  const selected = ws.view === 'doc' && ws.currentId === id;
   const hasChildren = page.children.length > 0;
   // Bold: changed by someone else since you looked. A closed parent carries a
   // dot for what it hides, so a change never sits out of sight.

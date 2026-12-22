@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
-import { Plus, Tag as TagIcon, X } from 'lucide-react';
+import { Plus, Tag as TagIcon, Trash2, X } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { swatch } from '../../lib/tagColors';
 import { relativeTime } from '../../lib/time';
+import { toast } from '../../lib/toast';
 import { useWorkspace } from '../../store/workspace';
 import { CheckList } from '../ui/CheckList';
 import { DocIcon } from '../ui/DocIcon';
@@ -11,12 +12,12 @@ import { Modal, ModalBody } from '../ui/Modal';
 import { Pager, usePaged } from '../ui/Pager';
 
 /**
- * Docs carrying the chosen tags. Opened from the sidebar Tags list.
+ * Docs carrying the chosen tags. Opened from the Tags menu on All documents.
  *
  * More than one tag can be on at a time, and a page matching any of them is
  * listed — picking Marketing and Design asks for both teams' pages, not the
  * handful filed under both, which is the same rule the task filter's "is any
- * of" follows. The picker is in here rather than the sidebar so tags can be
+ * of" follows. The picker is in here rather than that menu so tags can be
  * added and dropped while looking at what they return.
  */
 export function TagView() {
@@ -35,6 +36,15 @@ export function TagView() {
   const choose = (id: string) => {
     ws.select(id);
     ws.setTagFilter([]);
+  };
+
+  // A typo'd tag has to be removable for good, not only taken off pages.
+  // Admin-only server-side, so the refusal is reported.
+  const remove = () => {
+    const [tag] = tags;
+    const where = tag.count ? ` It is on ${tag.count} page${tag.count === 1 ? '' : 's'}.` : '';
+    if (!window.confirm(`Delete the tag "${tag.name}"?${where}`)) return;
+    void ws.deleteTag(tag.id).then((err) => toast(err ?? `Deleted the tag ${tag.name}.`));
   };
 
   const toggle = (id: string) =>
@@ -85,6 +95,15 @@ export function TagView() {
         >
           <Plus size={12} /> Tag
         </button>
+        {tags.length === 1 && (
+          <button
+            type="button"
+            onClick={remove}
+            className="ml-auto flex h-6 items-center gap-1 rounded px-1.5 text-2xs text-muted hover:bg-danger-soft hover:text-danger-strong"
+          >
+            <Trash2 size={12} /> Delete tag
+          </button>
+        )}
       </div>
 
       {pick && (

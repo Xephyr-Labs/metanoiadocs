@@ -312,18 +312,16 @@ await step('Calendar page and Home with write access (browser)', async () => {
     await openAndAsk(p, '/');
     await p.getByText('Launch sync').first().waitFor({ timeout: 20000 });
     check('declined meeting is not on the Home card', await p.getByText('Budget review').count() === 0);
-    await p.getByRole('heading', { name: 'Activity' }).waitFor({ timeout: 20000 });
+    await p.getByRole('heading', { name: 'My tasks' }).waitFor({ timeout: 20000 });
     const order = await p.evaluate(() => {
       const overview = [...document.querySelectorAll('p')].find((x) => /^(You have|You're all caught up)/.test(x.textContent.trim()));
       const nodes = [...document.querySelectorAll('h2')].concat(overview ? [overview] : [])
         .sort((x, y) => (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
       return nodes.map((x) => (x === overview ? 'Overview' : x.textContent.trim()));
     });
-    const want = ['Overview', "Today's meetings", 'Jump back in', 'My tasks', 'My documents', 'Activity'];
-    check('Home order: Overview, meetings, Jump back in, tasks | documents, Activity', JSON.stringify(order.filter((x) => want.includes(x))) === JSON.stringify(want), JSON.stringify(order));
-    check('Home has no Projects heading', !order.includes('Projects'), JSON.stringify(order));
-    const [t, d] = await Promise.all(['My tasks', 'My documents'].map(async (n) => p.getByRole('heading', { name: n }).boundingBox()));
-    check('My tasks and My documents side by side', !!t && !!d && Math.abs(t.y - d.y) < 4 && d.x > t.x, JSON.stringify([t, d]));
+    const want = ['Overview', "Today's meetings", 'Jump back in', 'My tasks'];
+    check('Home order: Overview, meetings, Jump back in, tasks', JSON.stringify(order.filter((x) => want.includes(x))) === JSON.stringify(want), JSON.stringify(order));
+    check('Home has no Projects, My documents or Activity heading', !['Projects', 'My documents', 'Activity'].some((x) => order.includes(x)), JSON.stringify(order));
   } finally { await browser.close(); }
 });
 

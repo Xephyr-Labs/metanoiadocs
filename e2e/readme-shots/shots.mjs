@@ -44,11 +44,6 @@ await page.goto(BASE + '/');
 await settle(page);
 await shot(page, 'home');
 
-// Provenance: the top of the activity card, close up.
-const card = page.locator('section, div').filter({ has: page.getByText('Activity', { exact: true }) }).filter({ hasText: 'edited Design principles' }).last();
-const box = await card.boundingBox();
-await page.screenshot({ path: OUT + 'ai-provenance.png', clip: { x: box.x, y: box.y, width: 502, height: 502 } });
-
 await page.getByRole('button', { name: /^Inbox/ }).click();
 await settle(page, 800);
 await shot(page, 'inbox');
@@ -66,7 +61,12 @@ await page.keyboard.press('Escape');
 for (const view of ['Board', 'Table', 'Gantt', 'Calendar']) {
   await page.goto(`${BASE}/db/${website}`);
   await settle(page, 800);
-  await page.getByRole('button', { name: view, exact: true }).first().click();
+  // A new database starts with Board and Table; the rest are added from "+".
+  if (!await page.getByRole('button', { name: view, exact: true }).count()) {
+    await page.getByRole('button', { name: 'Add a view' }).click();
+    await page.getByRole('menuitem', { name: view, exact: true }).click();
+    await settle(page, 800);
+  } else await page.getByRole('button', { name: view, exact: true }).first().click();
   await settle(page);
   // Days opens on the start of the project, a month of empty columns ago.
   if (view === 'Gantt') { await page.getByText('Weeks', { exact: true }).click(); await settle(page, 800); }
