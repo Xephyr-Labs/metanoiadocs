@@ -40,6 +40,15 @@ test('create_doc sends spaceId in the body', async () => {
   assert.equal(r.seen[0].body.spaceId, 's2');
 });
 
+test('create_doc files the page in folderId, and says so when it has no folder', async () => {
+  const routes = { '/docs': { id: 'n', title: 'T', visibility: 'team' } };
+  const filed = await call('create_doc', { title: 'T', folderId: 'f1' }, routes);
+  assert.equal(filed.seen[0].body.folderId, 'f1');
+  assert.equal(filed.data.note, undefined);
+  const loose = await call('create_doc', { title: 'T' }, routes);
+  assert.match(loose.data.note, /move_doc/);
+});
+
 test('search_docs passes spaceId to the route', async () => {
   const r = await call('search_docs', { query: 'a b', spaceId: 's 1' }, { '/search': [] });
   assert.match(r.seen[0].url, /\/search\?q=a%20b&spaceId=s%201$/);

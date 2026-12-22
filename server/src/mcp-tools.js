@@ -276,7 +276,7 @@ export function createMetanoiaMcpServer({ base, headers = {}, zone = DEFAULT_ZON
     {
       title: 'Create a doc',
       description:
-        'Create a new document. `content` is markdown — headings (#), bullet/numbered lists, to-dos (- [ ]), quotes (>), fenced code (```), dividers (---), and panels (`> [!NOTE]`, `[!INFO]`, `[!SUCCESS]`, `[!WARNING]`, `[!ERROR]`, or a plain grey callout `[!CALLOUT 💡]` with any emoji, with the panel body on the `>` lines below) become real editor blocks; consecutive `>` lines are one multi-line quote. Text formatting beyond markdown: colour and highlight with `<span style="color: red; background: yellow">…</span>` (palette only: red, orange, yellow, green, teal, blue, purple, grey), `<mark>…</mark>` for a yellow highlight, `<u>…</u>` for underline; a whole body line (paragraph, quote or list item, not a heading) wrapped in `<small>…</small>` or `<big>…</big>` sets its text size — use small for footnotes and side notes. Link (tag) another doc inline with `[[Doc title]]` or `[[doc id]]` — it becomes a real page reference, the same as typing @ in the editor; an unknown or ambiguous title stays as plain text. Returns the new doc id.',
+        'Create a new document. First search_docs for a page on the same subject: if there is one, update it with edit_doc or write_doc instead of making a second. File the new page with folderId. `content` is markdown — headings (#), bullet/numbered lists, to-dos (- [ ]), quotes (>), fenced code (```), dividers (---), and panels (`> [!NOTE]`, `[!INFO]`, `[!SUCCESS]`, `[!WARNING]`, `[!ERROR]`, or a plain grey callout `[!CALLOUT 💡]` with any emoji, with the panel body on the `>` lines below) become real editor blocks; consecutive `>` lines are one multi-line quote. Text formatting beyond markdown: colour and highlight with `<span style="color: red; background: yellow">…</span>` (palette only: red, orange, yellow, green, teal, blue, purple, grey), `<mark>…</mark>` for a yellow highlight, `<u>…</u>` for underline; a whole body line (paragraph, quote or list item, not a heading) wrapped in `<small>…</small>` or `<big>…</big>` sets its text size — use small for footnotes and side notes. Link (tag) another doc inline with `[[Doc title]]` or `[[doc id]]` — it becomes a real page reference, the same as typing @ in the editor; an unknown or ambiguous title stays as plain text. Returns the new doc id.',
       inputSchema: {
         title: z.string().describe('Document title'),
         content: z.string().optional().describe('Markdown body (optional)'),
@@ -284,13 +284,14 @@ export function createMetanoiaMcpServer({ base, headers = {}, zone = DEFAULT_ZON
           .enum(['team', 'private'])
           .optional()
           .describe('team (default) = whole workspace; private = only you'),
-        spaceId: z.string().optional().describe('Space to create it in; defaults to General.'),
+        spaceId: z.string().optional().describe('Space to create it in; defaults to General. A folder decides the space itself.'),
+        folderId: z.string().optional().describe('Folder to file it in (id from list_folders). Pick the closest one: a page with no folder is hard for people to find.'),
       },
     },
-    async ({ title, content, visibility, spaceId }) => {
+    async ({ title, content, visibility, spaceId, folderId }) => {
       try {
-        const doc = await api('/docs', { method: 'POST', body: { title, content, visibility, spaceId } });
-        return ok({ id: doc.id, title: doc.title, visibility: doc.visibility });
+        const doc = await api('/docs', { method: 'POST', body: { title, content, visibility, spaceId, folderId } });
+        return ok({ id: doc.id, title: doc.title, visibility: doc.visibility, ...(folderId ? {} : { note: 'Not in any folder. Pick one with list_folders and file it with move_doc.' }) });
       } catch (e) {
         return fail(e);
       }

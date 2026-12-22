@@ -11,12 +11,12 @@ team/private access.
 |---|---|
 | `search_docs` | Search pages (words and meaning) and connected Google Drive files → id, title, snippet; Drive hits carry `source: "drive"` for `read_drive_file` |
 | `list_docs` | List accessible docs |
-| `list_folders` | Workspace folders (for `move_doc`) |
+| `list_folders` | Workspace folders (for `create_doc` and `move_doc`) |
 | `move_doc` | Move a doc into a folder, or out to the top level |
 | `link_docs` | Nest one doc under another (parent gains a reference to it) |
 | `share_doc` | Grant a member editor access by email (owner only) |
 | `read_doc` | A doc's title + plain-text content |
-| `create_doc` | New doc from markdown (headings, lists, to-dos, quotes, code, dividers → real blocks) |
+| `create_doc` | New doc from markdown, filed in a folder with `folderId` (headings, lists, to-dos, quotes, code, dividers → real blocks) |
 | `write_doc` | Append or replace a doc's content with markdown |
 | `create_slides` | New page holding a slide deck: `[{ title, body }]`, body as markdown bullets |
 | `add_slide` | Add a slide to the end of a page's deck |
