@@ -2,12 +2,13 @@
  * theme: project tokens (index.css) · states: default · hover (tags) ·
  * focus-visible · empty (no editor yet — renders nothing)
  */
-import { Heart } from 'lucide-react';
+import { Heart, Volume2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Intelligence } from '../../lib/docsApi';
 import { avatarFor } from '../../lib/avatar';
 import { cn } from '../../lib/cn';
+import { requestListen } from '../../lib/listenSignal';
 import { calendarDate, fullTime, relativeTime } from '../../lib/time';
 import type { Page } from '../../lib/types';
 import { useWorkspace } from '../../store/workspace';
@@ -101,6 +102,17 @@ export function DocMetaBand({
         <span aria-hidden>·</span>
       </span>
       <span className="flex items-center gap-x-2"><span>{minutes} min read</span><span aria-hidden>·</span></span>
+      <button
+        type="button"
+        // Keeps the selected text selected, so Listen can read just that.
+        onPointerDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={requestListen}
+        title="Read this page, or the selected text, aloud"
+        className="flex items-center gap-1 rounded-full border border-line px-2 py-0.5 font-medium text-muted transition-colors hover:bg-hover hover:text-ink"
+      >
+        <Volume2 size={12} /> Listen
+      </button>
       {page.kind !== 'task' && <VerifyBadge page={page} />}
       <button
         type="button"

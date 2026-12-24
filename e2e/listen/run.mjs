@@ -96,6 +96,14 @@ const player = (page) => page.getByRole('region', { name: 'Listen' });
   await until(async () => /of \d/.test(await player(page).innerText().catch(() => '')));
   const sel = await player(page).innerText().catch(() => '');
   check('a selection is read alone', /1 of 1/.test(sel), sel.replace(/\s+/g, ' '));
+  await player(page).getByRole('button', { name: 'Stop listening' }).click();
+
+  const button = page.locator('.mn-doc-meta').getByRole('button', { name: 'Listen' });
+  await page.getByText('Buy seeds').dblclick();
+  await button.click();
+  await until(async () => /of \d/.test(await player(page).innerText().catch(() => '')));
+  const viaButton = await player(page).innerText().catch(() => '');
+  check('the button under the title reads a selection alone', /1 of 1/.test(viaButton), viaButton.replace(/\s+/g, ' '));
   check('no page errors', page.errors.length === 0, page.errors.join(' | '));
 }
 {
@@ -131,7 +139,7 @@ const player = (page) => page.getByRole('region', { name: 'Listen' });
 }
 {
   const page = await open(main, { width: 390, height: 800 });
-  await listen(page);
+  await page.locator('.mn-doc-meta').getByRole('button', { name: 'Listen' }).click();
   await until(async () => (await heard(page)).length > 0);
   const box = await player(page).boundingBox();
   check('fits a phone', box && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 800 && box.height < 70, JSON.stringify(box));
