@@ -14,6 +14,13 @@ export const SPEEDS = [0.8, 1, 1.25, 1.5, 2];
 /** Silence after a heading, bullet or paragraph, on top of the voice's own. */
 const BLOCK_GAP = 0.3;
 
+/** Safari only. An iPhone on silent mutes Web Audio unless the page says it is
+ *  playback; `auto` hands the choice back, for calls and other sounds. */
+const audioSession = (type: 'playback' | 'auto') => {
+  const session = (navigator as { audioSession?: { type: string } }).audioSession;
+  if (session) session.type = type;
+};
+
 export class ListenSession {
   private worker: Worker;
   private ctx: AudioContext;
@@ -32,7 +39,10 @@ export class ListenSession {
     private on: { change: (v: ListenView) => void; end: () => void; fail: (message: string) => void },
   ) {
     this.view = { state: 'loading', line: 0, total: 0, speed };
+    audioSession('playback');
     this.ctx = new AudioContext();
+    this.ctx.onstatechange = () => this.sync();
+    this.resume();
     this.worker = new Worker('/paradee/listen-worker.mjs', { type: 'module' });
     this.worker.onmessage = (e: MessageEvent<FromWorker>) => this.heard(e.data);
     this.worker.onerror = (e) => { e.preventDefault(); this.fail(e.message || 'worker did not start'); };
@@ -42,6 +52,18 @@ export class ListenSession {
   private set(next: Partial<ListenView>) {
     this.view = { ...this.view, ...next };
     this.on.change(this.view);
+  }
+
+  private resume() {
+    // Refused while iOS holds the sound (a call, say); Play stays on show.
+    this.ctx.resume().catch(() => {});
+  }
+
+  /** Shows what the sound is really doing: iOS can hold or stop it by itself. */
+  private sync() {
+    if (this.closed || this.view.state === 'loading') return;
+    const state = this.ctx.state === 'running' ? 'playing' : 'paused';
+    if (state !== this.view.state) this.set({ state });
   }
 
   private fail(message: string) {
@@ -84,7 +106,7 @@ export class ListenSession {
     source.onended = () => this.next();
     source.start();
     this.source = source;
-    if (state === 'loading') this.set({ state: 'playing' });
+    if (state === 'loading') this.set({ state: this.ctx.state === 'running' ? 'playing' : 'paused' });
   }
 
   private next() {
@@ -102,13 +124,8 @@ export class ListenSession {
   }
 
   toggle() {
-    if (this.view.state === 'playing') {
-      void this.ctx.suspend();
-      this.set({ state: 'paused' });
-    } else if (this.view.state === 'paused') {
-      void this.ctx.resume();
-      this.set({ state: 'playing' });
-    }
+    if (this.view.state === 'playing') void this.ctx.suspend();
+    else if (this.view.state === 'paused') this.resume();
   }
 
   /** Takes effect from the next sentence. */
@@ -127,5 +144,6 @@ export class ListenSession {
     this.closed = true;
     this.worker.terminate();
     void this.ctx.close();
+    audioSession('auto');
   }
 }
