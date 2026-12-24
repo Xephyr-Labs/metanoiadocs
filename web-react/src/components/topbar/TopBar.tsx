@@ -25,6 +25,7 @@ import {
   PanelRight,
   Pin,
   Printer,
+  Volume2,
   CloudOff,
   Search,
   Share2,
@@ -56,6 +57,7 @@ import { Menu } from '../ui/Menu';
 import { useMoveToFolder } from '../../hooks/useMoveToFolder';
 import { useMoveToSpace } from '../../hooks/useMoveToSpace';
 import { copyLink } from '../../lib/clipboard';
+import { requestListen } from '../../lib/listenSignal';
 import { useEffect, useReducer, useState } from 'react';
 import { MakeTasksDialog } from '../editor/MakeTasksDialog';
 import { SuggestTasksDialog } from '../editor/SuggestTasksDialog';
@@ -506,6 +508,8 @@ export function TopBar() {
               // The chat opens with this page already attached, so the menu
               // entry and the toolbar button say the same thing.
               { icon: Sparkles, label: 'Chat with this page', onSelect: () => ws.setRightPanel('ai') },
+              // Reads the selected text, or the whole page when none is selected.
+              ...(page.kind === 'design' || ws.view !== 'doc' ? [] : [{ icon: Volume2, label: 'Listen', onSelect: requestListen }]),
               // Favorites are per person; a pin puts it on the team's shelf.
               { icon: Pin, label: page.pinned ? 'Unpin for everyone' : 'Pin for everyone', separatorBefore: true, onSelect: () => ws.togglePin(page.id) },
               { icon: Link2, label: 'Copy link', onSelect: () => { copyLink(location.href); } },

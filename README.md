@@ -158,6 +158,7 @@ One image, one Postgres, one port. `docker compose up -d` and invite the team.
 - **Import** — drop in `.md` or `.docx` (front matter, nested lists, tables, inline marks and images survive), or read a **CSV** straight into a database: columns are matched to properties by name, unmatched ones can become new properties, and a dry run shows what would happen — how many rows survive, which line is wrong and why — before anything is written.
 - **Export** — any view as a **CSV**: the filters, the sort and the visible columns you are looking at, because that is what "export this" means.
 - **Export** — any page as **Markdown**, **Word** or **PDF**; any canvas as **PNG**.
+- **Listen** — any page, or the text you selected, read aloud in English. The voice runs in the browser, so nothing you listen to is sent anywhere.
 - **Public share links** — publish any page read-only, enforced by the server. Or publish an intake form, which is the same idea pointing the other way.
 - **Calendar subscription** — a per-person `.ics` address for the tasks assigned to you that have dates. Paste it into Google Calendar, Apple Calendar or Outlook; revoke it by asking for a new one.
 - **Offline** — the app opens to the workspace you left, not an error, and a page you have open keeps taking edits and syncs them when you are back.

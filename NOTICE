@@ -29,6 +29,13 @@ monorepo (https://github.com/toeverything/AFFiNE) at the commit named in
 web-react/vendor/blocksuite/SOURCE, and are shipped as tarballs in
 web-react/vendor/blocksuite/. Every one of them declares the MIT License.
 
+The Listen voice in web-react/public/paradee/v3/ is Paradee v3 by MesmerTools
+(https://mesmer.tools), used under the Apache License 2.0
+(https://www.apache.org/licenses/LICENSE-2.0). Its model derives from
+Paradee-8M v1.1 by Sahil Mahendrakar, distilled from Kokoro-82M by hexgrad, and
+its word list from misaki by hexgrad, all Apache-2.0. The files are unmodified;
+web-react/public/paradee/v3/LICENSES.md lists each one.
+
 NOT INCLUDED: no code from AFFiNE's `packages/backend/**` (AFFiNE Enterprise
 Edition licensed) is used, derived from, or linked by this project. The server
 in this repository is original work. "AFFiNE" is a trademark of its owner and

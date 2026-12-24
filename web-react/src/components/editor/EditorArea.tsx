@@ -10,6 +10,7 @@ import { useIntelligence } from '../../hooks/useIntelligence';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { LinkedPages } from './LinkedPages';
+import { ListenPlayer } from './ListenPlayer';
 import { CommentMarkers } from './CommentMarkers';
 import { EditorBar } from './EditorBar';
 import { FramesPanel } from '../design/FramesPanel';
@@ -80,6 +81,9 @@ export function EditorArea() {
     setTocHidden(!tocHidden);
     prefs.setTocHiddenStored(!tocHidden);
   };
+
+  const pages = ws.pages;
+  const titleOf = useCallback((id: string) => pages[id]?.title, [pages]);
 
   const pageId = page?.id;
   // Editing / Suggesting / Viewing, and the review takeover.
@@ -291,6 +295,7 @@ export function EditorArea() {
             </div>
           </div>
         )}
+        {page.kind !== 'design' && <ListenPlayer key={page.id} editor={editorEl} titleOf={titleOf} />}
       </div>
     </div>
   );
