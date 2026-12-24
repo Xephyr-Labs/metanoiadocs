@@ -38,6 +38,9 @@ const open = async (id, viewport = { width: 1400, height: 900 }) => {
   // Every sentence that starts to sound: how long, how loud, when.
   await page.addInitScript(() => {
     window.heard = [];
+    // Stands in for Safari's: which kind of sound the page asked for, in order.
+    window.kinds = [];
+    Object.defineProperty(navigator, 'audioSession', { value: { set type(t) { window.kinds.push(t); } } });
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...a) {
       const d = this.buffer.getChannelData(0);
@@ -112,6 +115,19 @@ const player = (page) => page.getByRole('region', { name: 'Listen' });
   check('no gap between sentences', b.at - a.at - a.s * 1000 < 250, `${Math.round(b.at - a.at - a.s * 1000)} ms`);
   await page.evaluate((id) => { history.pushState({}, '', `/d/${id}`); dispatchEvent(new PopStateEvent('popstate')); }, main);
   check('leaving the page stops it', await until(async () => (await player(page).count()) === 0 && (await page.evaluate(() => window.ctx.state)) === 'closed', 8000));
+}
+{
+  const page = await open(main);
+  await listen(page);
+  await until(async () => (await heard(page)).length > 0);
+  check('asks to be heard on silent', (await page.evaluate(() => window.kinds.join())) === 'playback');
+  await page.evaluate(() => window.ctx.suspend());
+  const play = player(page).getByRole('button', { name: 'Play', exact: true });
+  check('sound stopped by the phone shows Play', await until(() => play.isVisible(), 3000));
+  await play.click();
+  check('and Play brings it back', await until(() => page.evaluate(() => window.ctx.state === 'running'), 3000));
+  await player(page).getByRole('button', { name: 'Stop listening' }).click();
+  check('stopping gives the sound setting back', (await page.evaluate(() => window.kinds.join())) === 'playback,auto');
 }
 {
   const page = await open(main, { width: 390, height: 800 });
