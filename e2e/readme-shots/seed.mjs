@@ -122,4 +122,10 @@ await sam.as.post(`/api/docs/${docs.launch}/comments`, { body: `The redirect map
 await maya.as.post(`/api/docs/${docs.launch}/comments`, { body: `Yes — Thursday with the search team. I will bring the top-40 list. @sam can the pricing skeleton take the real tokens by Friday?` });
 await elena.as.post(`/api/docs/${docs.launch}/comments`, { body: 'Two of the twelve pages still need legal review on the quotes. Chasing this week.' });
 
+// ---- an agent's edits, waiting for a person ----------------------------------
+await ravi.as.post(`/api/docs/${docs.incident}/edits`, { edits: [
+  { find: 'Old entries kept matching and were served until they expired naturally.', replace: 'Old entries kept matching, so the staging site showed the old price until the cache was flushed at 14:42.' },
+  { find: 'Staging gets the same smoke check as production.', replace: 'Staging gets the same smoke check as production, run on every deploy.' },
+] });
+
 console.log(JSON.stringify({ docs, tasks, users: Object.fromEntries(Object.values(people).map((p) => [p.username, p.id])) }));

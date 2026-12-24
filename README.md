@@ -6,7 +6,7 @@
 
 **The docs and project workspace you run yourself.**
 
-Real-time collaborative pages · boards, tables, gantt and calendars · your Google Calendar and meeting notes ·<br/>comments that reach people · an API and an agent queue whose edits a person approves. **Free, unlimited members, forever.**
+Real-time collaborative pages · boards, tables, gantt and calendars · your Google Calendar and meeting notes ·<br/>comments that reach people · canvas boards and slides · an API and an agent queue whose edits a person approves. **Free, unlimited members, forever.**
 
 <a href="https://github.com/Xephyr-Labs/metanoiadocs/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Xephyr-Labs/metanoiadocs/actions/workflows/ci.yml/badge.svg"></a> <a href="https://hub.docker.com/r/hmsajjad/metanoiadocs"><img alt="Docker pulls" src="https://img.shields.io/docker/pulls/hmsajjad/metanoiadocs?logo=docker&label=docker%20pulls"></a> <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a> <img alt="Self-hosted" src="https://img.shields.io/badge/self--hosted-one%20container-brightgreen.svg"> <img alt="Seat limits: none" src="https://img.shields.io/badge/seat%20limits-none-blueviolet.svg">
 
@@ -58,12 +58,22 @@ One image, one Postgres, one port. `docker compose up -d` and invite the team.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/calendar.png" alt="Month calendar with multi-day task cards carrying status and area chips" />
+      <img src="assets/screenshots/calendar.png" alt="Month calendar with task cards spanning their start and due dates" />
       <p align="center"><sub><b>Calendar</b> — the whole span, not just the due date. Drag an edge to move it; weeks grow to fit.</sub></p>
     </td>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/inbox.png" alt="Inbox dialog listing a comment, a mention and an assignment" />
-      <p align="center"><sub><b>Inbox</b> — mentions, assignments and replies, in-app, by email, and as Web Push when the tab is closed.</sub></p>
+      <img src="assets/screenshots/inbox.png" alt="Inbox dialog listing a comment, a mention, a suggestion and an assignment" />
+      <p align="center"><sub><b>Inbox</b> — mentions, assignments, suggestions and replies. Reply, snooze or archive on the spot. In-app, by email, and as Web Push when the tab is closed.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/canvas.png" alt="A retro board on the canvas with three columns of coloured stickies" />
+      <p align="center"><sub><b>Canvas</b> — stickies, ready-made boards, dot voting and a shared timer, on any page.</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/ai-approval.png" alt="An agent's edits shown as tracked changes in the page, with accept and reject beside each one" />
+      <p align="center"><sub><b>Suggestions</b> — an agent proposes, a person accepts or rejects, change by change.</sub></p>
     </td>
   </tr>
   <tr>
@@ -85,12 +95,12 @@ One image, one Postgres, one port. `docker compose up -d` and invite the team.
 
 | Area | What you get |
 |---|---|
-| **Write together** | Live multi-cursor pages over Yjs · a full block editor · threaded comments and @-mentions, editable by the person who wrote them · Suggesting mode with block-by-block review · voice notes with transcripts · version history you can restore from · page templates, including your own · a design canvas that files and searches like a document |
-| **Plan the work** | Kanban, backlog, table, gantt, calendar and gallery over one set of tasks · sprints, points, estimates, dependencies, milestones · tasks that repeat when you finish them · row templates that start a task already filled in · every project is a database and every row is a page · automations and quick actions · a public intake form that asks for whatever the database holds |
-| **Meet** | Your own Google Calendar in day, week and month views · create meetings and send invites, accept or decline, edit or cancel what you organised · private notes per meeting, turned into tasks · today's meetings on Home |
-| **Find and organise** | Spaces for teams and areas · nested pages, folders, tags, favorites, loves and pins · hybrid full-text and fuzzy search over pages **and tasks** behind ⌘K · keyboard shortcuts for everything, `?` for the list · related pages and extracted tasks computed in Postgres, with no LLM and no external calls |
+| **Write together** | Live multi-cursor pages over Yjs · a full block editor · threaded comments and @-mentions, editable by the person who wrote them · Suggesting mode with block-by-block review · voice notes with transcripts · version history you can restore from · page templates, including your own · a canvas with stickies, boards, voting and a timer · slides you can present and export · charts · **Listen**, which reads a page aloud |
+| **Plan the work** | Kanban, backlog, table, gantt, calendar and gallery over one set of tasks · sprints, points, estimates, dependencies, milestones · tasks that repeat when you finish them · row templates that start a task already filled in · every project is a database and every row is a page · charts and dashboards · automations and quick actions · GitHub issues and pull requests on a task · a public intake form that asks for whatever the database holds |
+| **Meet** | Your own Google Calendar in day, week and month views · create meetings and send invites, accept or decline, edit or cancel what you organised · private notes per meeting, turned into tasks and a recap to share · today's meetings on Home · your team chat, with pages beside the conversation |
+| **Find and organise** | Spaces for teams and areas · nested pages, folders, tags, favorites, loves and pins · hybrid full-text and fuzzy search over pages **and tasks** behind ⌘K, and by meaning once you connect an AI provider · your Google Drive, browsed and searched beside your pages · keyboard shortcuts for everything, `?` for the list · related pages and extracted tasks computed in Postgres, with no LLM and no external calls |
 | **Let the machines in** | An MCP server · a REST API with an OpenAPI description · signed webhooks · an agent run queue your own machine works · AI and agent edits land as suggestions a person approves · provenance on every write, so you can see which edits a machine made |
-| **Run it yourself** | One container and one Postgres · a schema that migrates itself on boot · invite-only auth · Web Push and an Android app · import and export, including CSV in and out · a calendar feed your phone subscribes to · public read-only share links · works offline enough to read |
+| **Run it yourself** | One container and one Postgres · a schema that migrates itself on boot · invite-only auth · Web Push and an Android app · import from Markdown, Word, PDF, Confluence and Obsidian · export, including CSV · a calendar feed your phone subscribes to · public read-only share links · works offline enough to read |
 
 <details>
 <summary><b>Write together</b> — the full list</summary>
@@ -101,12 +111,17 @@ One image, one Postgres, one port. `docker compose up -d` and invite the team.
 - **Rich block editor** — headings, lists, to-dos, tables, databases, code, LaTeX, images, embeds, toggles, columns, callouts, mermaid.
 - **Reading controls** — Serif or Mono, smaller text, full width — per person, from the page menu.
 - **Comments & @-mentions** — threaded, block-anchored; tag a teammate for an in-app, email, and push notification. Tag yourself to leave a reminder.
-- **Suggesting mode** — switch a page to Suggesting and your edits become a draft beside it, not changes to it. Whoever can edit the page reviews the draft block by block and accepts or declines each change, like tracked changes in a word processor.
+- **Suggesting mode** — switch a page to Suggesting and your edits show as tracked changes, struck out and underlined in place, with a card beside each one. Whoever can edit the page accepts or rejects them one by one or all at once.
 - **Page roles and guest links** — per page, choose whether the team can view, comment, suggest or edit. A public link can let a guest read, or comment under a name, without an account.
+- **Listen** — the button under a page's title reads the page aloud, or just the text you selected. English only. The voice runs in the browser, so nothing you listen to is sent anywhere.
+- **Verified pages** — mark a page as checked, with an owner and how often to look at it again. It asks for review when the time comes.
 - **Voice notes** — record straight into a page (`/voice`) or a comment. With a Deepgram key set per workspace, each note gets a transcript.
-- **Version history** — automatic snapshots as you write; browse them rendered, restore in place (the restore is itself undoable), or open any version as a copy.
+- **Version history** — automatic snapshots as you write; browse them rendered, see what changed between two, restore in place (the restore is itself undoable), or open any version as a copy.
 - **Page templates** — mark any page as a template and it joins the Templates list beside the built-in ones. Starting from it copies the page as it is drawn — tables, images, columns, embedded databases and all — because the copy is of the document itself, not of a rendering of it. A template is an ordinary page: it stays in search and in the sidebar, and is edited like anything else.
 - **Designs** — a canvas beside the docs: shapes, connectors, frames, freehand, images, PNG export. A design *is* a document, so it shares, files, searches and versions like one.
+- **Canvas boards** — any page has a canvas side. Drop coloured stickies, or start from a ready-made board: retro, start/stop/continue, brainstorm, kanban. Vote with dots, and run a timer everyone sees.
+- **Slides** — a page can be a deck too: add slides, present full screen, export as PDF.
+- **Charts** — bar, line, pie and scatter blocks, fed by their own data or a database on the page.
 
 </details>
 
@@ -124,6 +139,9 @@ One image, one Postgres, one port. `docker compose up -d` and invite the team.
 - **Tasks across projects** — one view of everything assigned to you, or anyone, filtered by project, status, kind, or the focus areas tagged on a task's page. Filters are chips; saved per view.
 - **Deadline reminders** — a one-line summary of what is pending each morning *where you are*, then a nudge the day before something is due, on the day, and every day it stays late. Every day boundary in the app — due today, one day late, 8am — is read in the zone your browser reports, so a workspace spread over three continents has three mornings rather than the server's one. Whoever handed the work over hears about the day it lands and the days it slips, with the name of whoever is carrying it. In-app, push, and one email a day rather than one per task.
 - **Databases** — a project is a database and every row is a page. Add columns (text, number, select, date, checkbox, person, URL, file, relation) and embed a live view of one in any document with `/database`.
+- **Charts** — turn a view into a bar, line or donut chart, stacked if you like; click a bar to see the rows behind it.
+- **GitHub on a task** — paste an issue or pull request link and its state shows on the task, refreshed when you ask. Private repositories need `GITHUB_TOKEN` and `GITHUB_REPOSITORIES` on the server.
+- **Project templates** — start a product launch or a team onboarding and get the brief, the project, its milestones and private notes in one go.
 - **Automations** — "when a task enters Done, set progress to 100 and move it to the active sprint". Six triggers: a status is entered, a task is created, someone is assigned, it is due today, it is overdue, or nothing has changed in N days. Rules run on a move a person made, never on each other, so two rules cannot loop; the two time-based ones are swept hourly and fire once per task. A rule set to run by hand is a quick action, offered as a button on every task.
 - **Intake forms** — publish a link anyone can fill in, with no account and no seat. Choose which of the database's own properties it asks for and which it insists on; answers land in those columns, validated the same way a signed-in write is, and a choice has to be one of the choices. What they send arrives as a task, with the details as its first comment. People, relations and files are never offered — answering one means knowing what is already in the workspace, which the link deliberately does not grant. Turn it off and the link is dead.
 - **Task ↔ page linking** — a task can link to the page that specifies it, and a page shows the tasks that point at it.
@@ -139,7 +157,7 @@ One image, one Postgres, one port. `docker compose up -d` and invite the team.
 - **Your team chat** — open pages beside a conversation, turn messages into tasks and pages, and get mentions as direct messages. Mattermost today; see [docs/TEAM-CHAT.md](docs/TEAM-CHAT.md).
 - **Calendar page** — day, week and month views of your primary calendar, in your profile's time zone, with a current-time line. Declined meetings stay visible, struck through, so you can change your answer.
 - **Invites** — click or drag an empty slot to make a meeting: teammates or any email address, a description, and a Google Meet link if you want one. Google sends the invites. Edit or cancel a meeting you organised (one occurrence of a repeating one); accept, decline or say maybe to one you were invited to.
-- **Meeting notes** — Start notes on any meeting makes a private page for it. Make tasks turns its to-do lines into tasks; Suggest tasks asks Ask AI and creates only the ones you accept.
+- **Meeting notes** — Start notes on any meeting makes a private page for it. Make tasks turns its to-do lines into tasks; Suggest tasks asks Ask AI and creates only the ones you accept. Then copy an edited recap to share.
 - **Today on Home** — today's meetings, with Join and Start notes, between what needs you and where you left off.
 
 </details>
@@ -151,14 +169,15 @@ One image, one Postgres, one port. `docker compose up -d` and invite the team.
 
 - **Spaces** — separate areas for teams or subjects, Notion-style. Each has its own sidebar, members and Home; move a page, folder or database between them and what belongs to it moves too.
 
-- **Sidebar** — nested pages, folders (each with its own page and link), colored tags, favorites, and team-wide pins.
+- **Sidebar** — nested pages, folders (each with its own page and link), projects, favorites, and team-wide pins. Tags, Trash and Drive live under Docs.
 - **Search** — hybrid full-text + fuzzy search over pages, and tasks by name or by key: typing `MD-14` into ⌘K lands on that task. The palette also jumps to databases and runs commands.
+- **Search by meaning** — ask "what did we decide about pricing" and find the page that never says "pricing". Needs an AI provider in Settings and a Postgres with [pgvector](https://github.com/pgvector/pgvector) (the bundled Postgres does not have it); page text is sent to that provider to be indexed. Without them, search stays keyword and fuzzy.
+- **Google Drive** — an admin connects one shared drive or folder, read-only. Its files can be browsed under Docs, turn up in search, attach to tasks, and be read by agents. Everyone in the workspace sees them.
 - **Keyboard** — `?` lists every shortcut. `⌘K` or `/` to search, `g h`/`g t`/`g d`/`g i` to go somewhere, `c` to make one, `n` to capture one, `j`/`k`/`x`/Enter in a task list. A bare letter is never a shortcut while you are typing.
 - **Ambient intelligence** — per-doc related pages, tag and link suggestions, extracted tasks / decisions / deadlines, duplicate and stale detection. Computed in Postgres on save. **No LLM, no external calls.**
-- **Import** — drop in `.md` or `.docx` (front matter, nested lists, tables, inline marks and images survive), or read a **CSV** straight into a database: columns are matched to properties by name, unmatched ones can become new properties, and a dry run shows what would happen — how many rows survive, which line is wrong and why — before anything is written.
+- **Import** — drop in `.md` or `.docx` (front matter, nested lists, tables, inline marks and images survive), a PDF, or a zip of a whole Confluence space, Obsidian vault or Markdown folder. Or read a **CSV** straight into a database: columns are matched to properties by name, unmatched ones can become new properties, and a dry run shows what would happen — how many rows survive, which line is wrong and why — before anything is written.
 - **Export** — any view as a **CSV**: the filters, the sort and the visible columns you are looking at, because that is what "export this" means.
 - **Export** — any page as **Markdown**, **Word** or **PDF**; any canvas as **PNG**.
-- **Listen** — any page, or the text you selected, read aloud in English. The voice runs in the browser, so nothing you listen to is sent anywhere.
 - **Public share links** — publish any page read-only, enforced by the server. Or publish an intake form, which is the same idea pointing the other way.
 - **Calendar subscription** — a per-person `.ics` address for the tasks assigned to you that have dates. Paste it into Google Calendar, Apple Calendar or Outlook; revoke it by asking for a new one.
 - **Offline** — the app opens to the workspace you left, not an error, and a page you have open keeps taking edits and syncs them when you are back.
@@ -170,13 +189,13 @@ One image, one Postgres, one port. `docker compose up -d` and invite the team.
 
 <br/>
 
-- **MCP server** — Claude Desktop/Code, Cursor and friends can search, read and write your docs *as you* over the [Model Context Protocol](https://modelcontextprotocol.io), stdio or remote HTTP. See [`mcp/`](mcp/).
+- **MCP server** — Claude Desktop/Code, Cursor and friends can search, read and write your docs, tasks and slide decks *as you* over the [Model Context Protocol](https://modelcontextprotocol.io), stdio or remote HTTP. See [`mcp/`](mcp/).
 - **Agents that take tasks** — assign a task to an agent account, or `@mention` one in a comment, and the work goes on a queue. [`runner/`](runner/) polls that queue on *your* machine and hands each run to Claude Code, Codex, opencode, Copilot CLI or any command of yours; the reply comes back as a comment. Nothing here reaches into your machine — the runner reaches out.
 - **Webhooks** — POST every workspace event to a URL you control, signed with HMAC-SHA256 over a timestamped payload, retried, with a delivery log that says whether a hook quietly stopped working.
 - **REST API** — the whole surface above, described in [`server/openapi.yaml`](server/openapi.yaml) and served by a running instance at `/api/openapi.yaml`.
 - **AI edits need approval** — an edit from Ask AI or an agent account becomes a suggestion, never a change to the page. Ask AI's go to the person who asked; an agent's wait for anyone who can edit the page, who reviews it like any suggestion. An admin can trust an agent's token to let it write directly.
 - **AI governance** — every change records whether a person, an agent account, or the copilot made it, and the workspace shows which. See [AI governance](#-ai-governance).
-- **AI assist** — optional OpenAI-compatible copilot with page context and tools, configured in Settings. Bring your own key; it is off by default.
+- **AI assist** — optional OpenAI-compatible copilot with page context and tools, configured in Settings. Answers cite the pages, tasks and comments they came from. Bring your own key; it is off by default.
 
 </details>
 
@@ -209,8 +228,8 @@ so there is no second account to mark: the edit is yours either way. Every write
 therefore records whether you typed it or the copilot made it for you.
 
 **Who approves.** A machine never edits a page directly unless an admin says so.
-Its edit lands in a draft beside the page and shows up in Home's *Needs you* and in
-the inbox; a person accepts or declines it change by change. Ask AI's drafts are
+Its edit shows as a tracked change on the page, and turns up in Home's *Needs you* and in
+the inbox; a person accepts or rejects it change by change. Ask AI's drafts are
 for the person who asked. An agent's are for anyone who can edit the page — except
 the agent itself, which never decides on its own work. An admin can mark one of an
 agent's API tokens as trusted, and that token writes directly.
@@ -220,11 +239,14 @@ stamp their edits "human", or blame the copilot for something it did not do — 
 the copilot proves itself with a nonce minted at boot and never sent to a
 browser. Anything else is a person, whatever it claims.
 
+The mark sits beside the name under a page's title: a sparkle for a copilot edit, a
+bot for an agent account. A person typing gets no mark: the exception is the signal.
+
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/ai-provenance.png" alt="Activity feed showing a sparkle beside an edit made with Ask AI and a bot glyph beside an agent account, with other entries unmarked" />
-      <p align="center"><sub><b>Provenance</b> — a sparkle for a copilot edit, a bot for an agent account. A person typing gets no mark: the exception is the signal.</sub></p>
+      <img src="assets/screenshots/ai-approval.png" alt="An agent's two suggested edits on an incident review, with Accept all and Reject all above the page" />
+      <p align="center"><sub><b>Approval</b> — what an agent wants to change, in place, waiting for a person.</sub></p>
     </td>
     <td width="50%" valign="top">
       <img src="assets/screenshots/ai-governance.png" alt="Members settings with an agent account marked, and the admin menu open on Mark as a person" />

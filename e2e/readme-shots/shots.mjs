@@ -26,12 +26,13 @@ const ctx = await desktop();
 const docs = await (await ctx.request.get(`${BASE}/api/docs`)).json();
 const projects = await (await ctx.request.get(`${BASE}/api/projects`)).json();
 const launch = (docs.docs ?? docs).find((d) => d.title.startsWith('Launch plan')).id;
+const incident = (docs.docs ?? docs).find((d) => d.title.startsWith('Incident review')).id;
 const website = (projects.projects ?? projects).find((p) => p.name === 'Website relaunch').id;
 
 const settle = (page, ms = 1500) => page.waitForLoadState('networkidle').then(() => page.waitForTimeout(ms));
 const shot = (page, name) => page.screenshot({ path: OUT + name + '.png' });
-async function openDoc(page) {
-  await page.goto(`${BASE}/d/${launch}`);
+async function openDoc(page, id = launch) {
+  await page.goto(`${BASE}/d/${id}`);
   await page.waitForSelector('affine-paragraph', { timeout: 60000 });
   await settle(page);
   // No caret blinking in the middle of the title.
@@ -67,7 +68,10 @@ for (const view of ['Board', 'Table', 'Gantt', 'Calendar']) {
     await page.getByRole('menuitem', { name: view, exact: true }).click();
     await settle(page, 800);
   } else await page.getByRole('button', { name: view, exact: true }).first().click();
+  // Clicking the view already open drops its menu down.
+  await page.keyboard.press('Escape');
   await settle(page);
+  await page.evaluate(() => document.activeElement?.blur?.());
   // Days opens on the start of the project, a month of empty columns ago.
   if (view === 'Gantt') { await page.getByText('Weeks', { exact: true }).click(); await settle(page, 800); }
   await shot(page, view.toLowerCase());
@@ -77,6 +81,36 @@ await openDoc(page);
 await page.getByRole('button', { name: /^Comments/ }).click();
 await settle(page, 800);
 await shot(page, 'doc-comments');
+
+// An agent's edits, waiting beside the page for a person to decide.
+await openDoc(page, incident);
+await shot(page, 'ai-approval');
+
+// A retro board with a few stickies on it. Made here, not in the seed: a
+// canvas is drawn by the editor.
+const retro = await (await ctx.request.post(`${BASE}/api/docs`, { data: { title: 'Sprint 1 retro', icon: '🪴', content: '' } })).json();
+await openDoc(page, retro.id ?? retro.doc.id);
+await page.getByRole('radio', { name: /Edgeless/ }).or(page.getByRole('button', { name: /^Edgeless$/ })).first().click();
+await settle(page);
+await page.getByRole('button', { name: /^Add a board/ }).click();
+await page.getByText(/^Retro —/).first().click();
+await settle(page);
+for (const [starter, text] of [
+  ['What went well?', 'Content freeze landed on the day'],
+  ['What could have gone better?', 'Tokens reached the app a week late'],
+  ['Who does what, by when?', 'Maya walks the redirect map with search on Thursday'],
+]) {
+  // By position: the canvas takes the clicks, not the text under it.
+  const box = await page.getByText(starter).boundingBox();
+  await page.mouse.dblclick(box.x + 20, box.y + box.height / 2);
+  await page.waitForTimeout(400);
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type(text);
+}
+// The empty strip between two columns: nothing stays selected.
+await page.mouse.click(730, 600);
+await settle(page);
+await shot(page, 'canvas');
 await ctx.close();
 
 const dark = await signedIn({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 2, colorScheme: 'dark' });
