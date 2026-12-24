@@ -363,7 +363,7 @@ export function InboxDialog() {
                           : <>{it.doc_icon} {it.doc_title || 'Untitled'}</>}
                     </span>
                   </p>
-                  {it.kind !== 'assigned' && (
+                  {it.kind !== 'assigned' && it.body?.trim() && (
                     <p className="mt-0.5 truncate text-xs text-muted">“{it.body}”</p>
                   )}
                   <p className="mt-0.5 text-2xs text-faint">{relativeTime(it.created_at)}</p>
