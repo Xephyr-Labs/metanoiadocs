@@ -4,9 +4,9 @@
 
 # MetanoiaDocs
 
-**The docs and project workspace you run yourself.**
+**A self-hosted workspace for teams and AI agents.**
 
-Real-time collaborative pages · boards, tables, gantt and calendars · your Google Calendar and meeting notes ·<br/>comments that reach people · canvas boards and slides · an API and an agent queue whose edits a person approves. **Free, unlimited members, forever.**
+Write together, assign work to an agent, and review its proposed edits before they reach your pages.
 
 <a href="https://github.com/Xephyr-Labs/metanoiadocs/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Xephyr-Labs/metanoiadocs/actions/workflows/ci.yml/badge.svg"></a> <a href="https://hub.docker.com/r/hmsajjad/metanoiadocs"><img alt="Docker pulls" src="https://img.shields.io/docker/pulls/hmsajjad/metanoiadocs?logo=docker&label=docker%20pulls"></a> <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a> <img alt="Self-hosted" src="https://img.shields.io/badge/self--hosted-one%20container-brightgreen.svg"> <img alt="Seat limits: none" src="https://img.shields.io/badge/seat%20limits-none-blueviolet.svg">
 
@@ -22,18 +22,20 @@ Real-time collaborative pages · boards, tables, gantt and calendars · your Goo
   <img src="assets/screenshots/doc-comments.png" alt="A launch plan open in MetanoiaDocs, with a comment thread in the side panel" width="1000" />
 </p>
 
-MetanoiaDocs is an open-source alternative to Notion and AFFiNE that runs on your
-own machine. It pairs the [BlockSuite](https://github.com/toeverything/blocksuite)
-block editor with an original Node + Postgres backend: live multi-cursor editing,
-projects with real task views, comments that reach people, and an MCP server and
-run queue so your AI agents can work in the same place your team does — with **no
-proprietary server code and no per-seat pricing, ever**.
+Run one app container and Postgres. Invite your whole team for free.
 
-One image, one Postgres, one port. `docker compose up -d` and invite the team.
+### Start with real work
+
+- **Plan a project.** Open **Workflows** below **Tasks** in the sidebar, or choose **Menu → Workflows** on a phone. Select **Start a workflow** to preview a product launch, team onboarding, content calendar, research sprint or incident review. Each template creates a project with three milestones, a shared brief and private meeting notes. You can also start from **Home**.
+- **Automate a task.** In **Workflows**, select a project and choose **Manage rules → New rule**. Try setting progress to 100% when a task moves to Done. Move a task to Done, then check **Run history** for the result.
+- **Bring your Notion pages.** Choose **Home → Import → Notion** and select a Markdown & CSV export with subpages. Review detected databases, row titles, text columns, linked pages and attachments before choosing **Confirm import**. **Imported pages and projects are shared with your team.** [Check what transfers](docs/notion-import.md) before uploading private material.
+- **Delegate a task.** Connect a [runner](runner/), assign a task to an agent and review its work. For a read-only connection, see [browser authorization](docs/mcp-browser.md).
 
 ---
 
-## 👀 A look around
+<details>
+<summary><b>See the workspace in screenshots</b></summary>
+
 
 <table>
   <tr>
@@ -44,6 +46,16 @@ One image, one Postgres, one port. `docker compose up -d` and invite the team.
     <td width="50%" valign="top">
       <img src="assets/screenshots/board.png" alt="Kanban board with epics, stories and bugs across four columns" />
       <p align="center"><sub><b>Board</b> — epics, stories and bugs with points, progress and dependencies.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/workflows.png" alt="Workflows listing active and paused rules for two projects, with Manage rules and Run history controls" />
+      <p align="center"><sub><b>Workflows</b> — see what triggers each rule and whether it is active.</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/notion-preview.png" alt="Notion import preview showing the Interviews database and its column mapping before confirmation" />
+      <p align="center"><sub><b>Notion import</b> — check the mapping and sharing notice before you import.</sub></p>
     </td>
   </tr>
   <tr>
@@ -91,16 +103,19 @@ One image, one Postgres, one port. `docker compose up -d` and invite the team.
 
 <sub>Everything in these screenshots is a fictional demo workspace seeded for the README.</sub>
 
+</details>
+
 ## ✨ What's in the box
 
 | Area | What you get |
 |---|---|
-| **Write together** | Live multi-cursor pages over Yjs · a full block editor · threaded comments and @-mentions, editable by the person who wrote them · Suggesting mode with block-by-block review · voice notes with transcripts · version history you can restore from · page templates, including your own · a canvas with stickies, boards, voting and a timer · slides you can present and export · charts · **Listen**, which reads a page aloud |
-| **Plan the work** | Kanban, backlog, table, gantt, calendar and gallery over one set of tasks · sprints, points, estimates, dependencies, milestones · tasks that repeat when you finish them · row templates that start a task already filled in · every project is a database and every row is a page · charts and dashboards · automations and quick actions · GitHub issues and pull requests on a task · a public intake form that asks for whatever the database holds |
-| **Meet** | Your own Google Calendar in day, week and month views · create meetings and send invites, accept or decline, edit or cancel what you organised · private notes per meeting, turned into tasks and a recap to share · today's meetings on Home · your team chat, with pages beside the conversation |
-| **Find and organise** | Spaces for teams and areas · nested pages, folders, tags, favorites, loves and pins · hybrid full-text and fuzzy search over pages **and tasks** behind ⌘K, and by meaning once you connect an AI provider · your Google Drive, browsed and searched beside your pages · keyboard shortcuts for everything, `?` for the list · related pages and extracted tasks computed in Postgres, with no LLM and no external calls |
-| **Let the machines in** | An MCP server · a REST API with an OpenAPI description · signed webhooks · an agent run queue your own machine works · AI and agent edits land as suggestions a person approves · provenance on every write, so you can see which edits a machine made |
-| **Run it yourself** | One container and one Postgres · a schema that migrates itself on boot · invite-only auth · Web Push and an Android app · import from Markdown, Word, PDF, Confluence and Obsidian · export, including CSV · a calendar feed your phone subscribes to · public read-only share links · works offline enough to read |
+| **Write together** | Live editing, comments, voice notes, read-aloud playback, suggestions, history and a design canvas |
+| **Plan work** | Boards, tables, timelines, sprints, dependencies and forms. Formulas can use other formulas and totals from linked rows. |
+| **Automate work** | Project templates, conditional rules, manual actions and per-project run history |
+| **Meet** | Google Calendar, meeting notes and follow-up tasks |
+| **Find work** | Search pages and tasks together, or browse spaces, folders and tags |
+| **Connect agents** | Model Context Protocol (MCP), a task queue, reviewable edits and an activity history |
+| **Host it yourself** | Docker, Postgres, invite-only accounts, an Android app and offline editing for open pages |
 
 <details>
 <summary><b>Write together</b> — the full list</summary>
@@ -141,8 +156,9 @@ One image, one Postgres, one port. `docker compose up -d` and invite the team.
 - **Databases** — a project is a database and every row is a page. Add columns (text, number, select, date, checkbox, person, URL, file, relation) and embed a live view of one in any document with `/database`.
 - **Charts** — turn a view into a bar, line or donut chart, stacked if you like; click a bar to see the rows behind it.
 - **GitHub on a task** — paste an issue or pull request link and its state shows on the task, refreshed when you ask. Private repositories need `GITHUB_TOKEN` and `GITHUB_REPOSITORIES` on the server.
-- **Project templates** — start a product launch or a team onboarding and get the brief, the project, its milestones and private notes in one go.
-- **Automations** — "when a task enters Done, set progress to 100 and move it to the active sprint". Six triggers: a status is entered, a task is created, someone is assigned, it is due today, it is overdue, or nothing has changed in N days. Rules run on a move a person made, never on each other, so two rules cannot loop; the two time-based ones are swept hourly and fire once per task. A rule set to run by hand is a quick action, offered as a button on every task.
+- **Automation rules** — open **Workflows → Manage rules** or **Database settings → Automations** inside a project. Create, edit, pause, duplicate or delete a rule. Copies start paused so you can check the conditions and actions before enabling them.
+- **Triggers** — run a rule on task creation, assignment or a status change. Date and inactivity rules run on an hourly check and fire once per matching task. Manual rules appear as buttons on tasks. Rules cannot trigger one another.
+- **Run history** — select a project in **Workflows** and open **Run history** to see the task, time and outcome of each recent run. The server keeps up to 50 runs per rule and shows the latest 50 across the project. Deleting a rule also removes its history.
 - **Intake forms** — publish a link anyone can fill in, with no account and no seat. Choose which of the database's own properties it asks for and which it insists on; answers land in those columns, validated the same way a signed-in write is, and a choice has to be one of the choices. What they send arrives as a task, with the details as its first comment. People, relations and files are never offered — answering one means knowing what is already in the workspace, which the link deliberately does not grant. Turn it off and the link is dead.
 - **Task ↔ page linking** — a task can link to the page that specifies it, and a page shows the tasks that point at it.
 
@@ -255,8 +271,7 @@ bot for an agent account. A person typing gets no mark: the exception is the sig
   </tr>
 </table>
 
-Nothing here phones home. The marks are computed from your own database, and the
-MCP server and copilot are both off until you turn them on.
+The activity marks come from your own database. The remote MCP endpoint requires authentication. Browser authorization is optional and off by default.
 
 ## 🚀 Quick start
 
@@ -444,7 +459,37 @@ Design work in this repo follows a small written system — one type family, a
 neutral chrome with the accent reserved for meaning, every control designed for
 all its states. The tokens live in `web-react/src/index.css`.
 
+### Performance
+
+The production build precompresses large JavaScript and CSS files with gzip. The server keeps the originals for clients that request them. Projects, Tasks, Calendar and Drive load their view code on demand. Workflows fetches a single summary across projects and loads rule details when you open the editor.
+
+<details>
+<summary><b>Local benchmark</b> — 50 projects in Chromium</summary>
+
+| Measurement | Before | After |
+|---|---:|---:|
+| Desktop Home | 1,484 ms | 873 ms |
+| Phone Home | 1,430 ms | 889 ms |
+| Desktop Workflows | 872 ms | 138 ms |
+| Phone Workflows | 1,076 ms | 314 ms |
+| Requests for automation summaries | 50 | 1 |
+| Main JavaScript file transferred | 2,493,575 bytes | 608,959 bytes |
+
+These are single observations from a local production build with 50 projects and three rules. Chromium used a 1400 × 900 desktop viewport and an emulated Pixel 7, with service workers disabled, 60 ms simulated latency and a 20 Mbps download limit. Actual times depend on the device, network and server.
+
+Home timing starts at navigation and ends when **Start a workflow** appears. Workflows timing starts with the navigation click or tap and ends when the first rule appears. The phone menu was already open. Transfer size covers the main JavaScript file only.
+
+The [browser checks](e2e/workspace-start/run.mjs) verify that Workflows makes one summary request. The [asset check](e2e/asset-delivery.mjs) compares compressed files with their originals and checks both delivery modes. The [typing benchmark](e2e/perf-typing.mjs) measures browser work per keystroke on short and long documents.
+
+</details>
+
 ## 📱 Mobile
+
+Use the bottom bar for **Home**, **Docs**, **Tasks** and **Inbox**. Open **Menu** for projects, **Workflows** and **Settings**. In a document table, swipe vertically to move through the page or horizontally to see more columns. Tap a visible row or column handle to open its options.
+
+<p align="center">
+  <img src="assets/screenshots/mobile-workflows.png" alt="Workflows on a phone with a project selector, rule controls and active and paused rules" width="300" />
+</p>
 
 MetanoiaDocs is a responsive web app. Add it to your home screen as a **PWA** —
 the shell works offline and push notifications arrive with the app closed. There is

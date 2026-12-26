@@ -976,6 +976,15 @@ export async function initSchema() {
     -- somebody deals with it, so without this a rule would reassign the same
     -- task around the clock. The primary key IS the guard — the sweep inserts
     -- first and only acts on the rows it actually managed to claim.
+    CREATE TABLE IF NOT EXISTS automation_runs (
+      id BIGSERIAL PRIMARY KEY,
+      rule_id TEXT NOT NULL REFERENCES automations(id) ON DELETE CASCADE,
+      task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+      ran_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      result TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS automation_runs_rule_idx ON automation_runs(rule_id, id DESC);
+
     CREATE TABLE IF NOT EXISTS automation_fires (
       rule_id    TEXT NOT NULL REFERENCES automations(id) ON DELETE CASCADE,
       task_id    TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,

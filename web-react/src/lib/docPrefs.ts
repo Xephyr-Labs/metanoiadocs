@@ -99,3 +99,16 @@ export function stickyColor(): StickyColor {
   return (STICKY_COLORS as string[]).includes(v) ? (v as StickyColor) : 'Yellow';
 }
 export const setStickyColor = (c: StickyColor) => write(STICKY_KEY, c);
+
+export type Density = 'comfortable' | 'compact';
+export function density(): Density {
+  try { return localStorage.getItem('mn-density') === 'compact' ? 'compact' : 'comfortable'; }
+  catch { return 'comfortable'; }
+}
+export function applyDensity(value = density()) {
+  document.documentElement.dataset.density = value;
+}
+export function saveDensity(value: Density) {
+  applyDensity(value);
+  try { localStorage.setItem('mn-density', value); } catch { /* session only */ }
+}

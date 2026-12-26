@@ -6,7 +6,7 @@
  * note: one sentence per rule, read left to right — "when status becomes Done,
  *       set progress to 100". A form that reads as a sentence needs no legend.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Filter, Plus, Trash2, Zap } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import type { UserRow } from '../../lib/docsApi';
@@ -71,14 +71,14 @@ function ActionRow({ action, kinds, sprints, users, onChange, onRemove }: {
 }) {
   return (
     <div className="flex items-center gap-1.5">
-      <span className="w-[104px] shrink-0 text-right text-xs text-muted">{ACTION_LABEL[action.type]}</span>
+      <span className="w-16 sm:w-[104px] shrink-0 text-right text-xs text-muted">{ACTION_LABEL[action.type]}</span>
 
       {action.type === 'assign' && (
         // ponytail: one person per assign action. The stored shape is already a
         // list, so a multi-picker drops in here when someone wants two.
         <select
           aria-label="Assign to"
-          className={cn(selectField, 'h-7 flex-1 text-xs')}
+          className={cn(selectField, 'h-7 min-w-0 flex-1 text-xs')}
           value={action.userIds[0] ?? ''}
           onChange={(e) => onChange({ type: 'assign', userIds: e.target.value ? [e.target.value] : [] })}
         >
@@ -90,7 +90,7 @@ function ActionRow({ action, kinds, sprints, users, onChange, onRemove }: {
       {action.type === 'status' && (
         <select
           aria-label="Status"
-          className={cn(selectField, 'h-7 flex-1 text-xs')}
+          className={cn(selectField, 'h-7 min-w-0 flex-1 text-xs')}
           value={action.value}
           onChange={(e) => onChange({ type: 'status', value: e.target.value as TaskStatus })}
         >
@@ -101,7 +101,7 @@ function ActionRow({ action, kinds, sprints, users, onChange, onRemove }: {
       {action.type === 'kind' && (
         <select
           aria-label="Type"
-          className={cn(selectField, 'h-7 flex-1 text-xs')}
+          className={cn(selectField, 'h-7 min-w-0 flex-1 text-xs')}
           value={action.value}
           onChange={(e) => onChange({ type: 'kind', value: e.target.value })}
         >
@@ -112,7 +112,7 @@ function ActionRow({ action, kinds, sprints, users, onChange, onRemove }: {
       {action.type === 'sprint' && (
         <select
           aria-label="Sprint"
-          className={cn(selectField, 'h-7 flex-1 text-xs')}
+          className={cn(selectField, 'h-7 min-w-0 flex-1 text-xs')}
           value={action.value ?? ''}
           onChange={(e) => onChange({ type: 'sprint', value: e.target.value || null })}
         >
@@ -128,7 +128,7 @@ function ActionRow({ action, kinds, sprints, users, onChange, onRemove }: {
         <input
           type="number"
           aria-label={ACTION_LABEL[action.type]}
-          className={cn(fieldStyle, 'h-7 flex-1 text-xs tabular-nums')}
+          className={cn(fieldStyle, 'h-7 min-w-0 flex-1 text-xs tabular-nums')}
           min={action.type === 'progress' ? 0 : undefined}
           max={action.type === 'progress' ? 100 : undefined}
           value={action.value ?? ''}
@@ -188,8 +188,8 @@ function ConditionRow({ clause, kinds, sprints, users, onChange, onRemove }: {
     : null;
 
   return (
-    <div className="flex items-center gap-1.5">
-      <span className="w-[104px] shrink-0 text-right text-xs text-muted">only when</span>
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="w-16 sm:w-[104px] shrink-0 text-right text-xs text-muted">only when</span>
       <select
         aria-label="Condition field"
         className={cn(selectField, 'h-7 w-[104px] shrink-0 text-xs')}
@@ -214,7 +214,7 @@ function ConditionRow({ clause, kinds, sprints, users, onChange, onRemove }: {
         ? (
           <select
             aria-label="Condition value"
-            className={cn(selectField, 'h-7 flex-1 text-xs')}
+            className={cn(selectField, 'h-7 min-w-0 flex-1 text-xs')}
             value={clause.value}
             onChange={(e) => onChange({ ...clause, value: e.target.value })}
           >
@@ -225,7 +225,7 @@ function ConditionRow({ clause, kinds, sprints, users, onChange, onRemove }: {
           <input
             aria-label="Condition value"
             type={['priority', 'points', 'progress'].includes(field.key) ? 'number' : 'text'}
-            className={cn(fieldStyle, 'h-7 flex-1 text-xs tabular-nums')}
+            className={cn(fieldStyle, 'h-7 min-w-0 flex-1 text-xs tabular-nums')}
             value={clause.value}
             onChange={(e) => onChange({ ...clause, value: e.target.value })}
           />
@@ -245,18 +245,21 @@ function ConditionRow({ clause, kinds, sprints, users, onChange, onRemove }: {
  * single select rather than a select plus a conditional second select — the
  * reader is making one choice, and the control should be one control.
  */
+type RulePatch = Parameters<typeof tasksApi.patchAutomation>[1];
+
 function triggerKey(rule: AutomationRow): string {
   if (rule.trigger_kind === 'status') return `status:${rule.trigger_value ?? 'done'}`;
   if (rule.trigger_kind === 'due') return `due:${rule.trigger_value ?? 'overdue'}`;
   return `${rule.trigger_kind}:`;
 }
 
-function RuleCard({ rule, kinds, sprints, users, onSave, onDelete }: {
+function RuleCard({ rule, kinds, sprints, users, onSave, onDuplicate, onDelete }: {
   rule: AutomationRow;
   kinds: TaskKindRow[];
   sprints: SprintRow[];
   users: UserRow[];
-  onSave: (b: Partial<AutomationRow> & { actions?: AutomationAction[]; condition?: FilterClause[]; value?: string | null }) => void;
+  onSave: (b: RulePatch) => void;
+  onDuplicate: () => void;
   onDelete: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
@@ -271,26 +274,27 @@ function RuleCard({ rule, kinds, sprints, users, onSave, onDelete }: {
       <div className="flex items-center gap-2">
         <input
           aria-label="Rule name"
+          maxLength={120}
           defaultValue={rule.name}
           placeholder="Name this rule"
           // Commit on blur rather than per keystroke: one rule is one PATCH.
           onBlur={(e) => e.target.value !== rule.name && onSave({ name: e.target.value })}
-          className={cn(fieldStyle, 'h-7 flex-1 text-xs font-medium')}
+          className={cn(fieldStyle, 'h-7 min-w-0 flex-1 text-xs font-medium')}
         />
         <Switch on={rule.active} label={`${rule.name || 'Rule'} enabled`} onChange={(v) => onSave({ active: v })} />
       </div>
 
       <div className="mt-2.5 flex items-center gap-1.5">
-        <span className="w-[104px] shrink-0 text-right text-xs text-muted">when</span>
+        <span className="w-16 sm:w-[104px] shrink-0 text-right text-xs text-muted">when</span>
         <select
           aria-label="Trigger"
-          className={cn(selectField, 'h-7 flex-1 text-xs')}
+          className={cn(selectField, 'h-7 min-w-0 flex-1 text-xs')}
           // One key for both halves of a trigger, because a select has one
           // value and "status becomes Done" is one choice, not two.
           value={triggerKey(rule)}
           onChange={(e) => {
             const [kind, value] = e.target.value.split(':');
-            onSave({ trigger_kind: kind as AutomationTrigger, value: value || null });
+            onSave({ trigger: kind as AutomationTrigger, value: value || null });
           }}
         >
           {STATUSES.map((s) => (
@@ -312,7 +316,12 @@ function RuleCard({ rule, kinds, sprints, users, onSave, onDelete }: {
               max={365}
               aria-label="Days without a change"
               defaultValue={Number(rule.trigger_value) || 7}
-              onBlur={(e) => onSave({ trigger_kind: 'stale', value: e.target.value })}
+              onBlur={e => {
+                const n = Math.round(Number(e.target.value));
+                const value = String(n > 0 ? Math.min(365, n) : 7);
+                e.target.value = value;
+                if (value !== rule.trigger_value) onSave({ trigger: 'stale', value });
+              }}
               className={cn(fieldStyle, 'h-7 w-[64px] text-xs tabular-nums')}
             />
             <span className="text-xs text-muted">days</span>
@@ -352,7 +361,7 @@ function RuleCard({ rule, kinds, sprints, users, onSave, onDelete }: {
         ))}
       </div>
 
-      <div className="mt-2 flex items-center gap-2">
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         {adding ? (
           <select
             autoFocus
@@ -367,7 +376,7 @@ function RuleCard({ rule, kinds, sprints, users, onSave, onDelete }: {
           >
             <option value="" disabled>Add an action…</option>
             {(Object.keys(ACTION_LABEL) as AutomationAction['type'][]).map((t) => (
-              <option key={t} value={t}>{ACTION_LABEL[t]}</option>
+              <option key={t} value={t} disabled={rule.actions.some(a => a.type === t)}>{ACTION_LABEL[t]}</option>
             ))}
           </select>
         ) : (
@@ -389,6 +398,7 @@ function RuleCard({ rule, kinds, sprints, users, onSave, onDelete }: {
           </>
         )}
 
+        <Button size="sm" variant="ghost" onClick={onDuplicate}>Duplicate</Button>
         {confirming ? (
           <div className="ml-auto flex items-center gap-1.5">
             <button
@@ -425,21 +435,61 @@ function RuleCard({ rule, kinds, sprints, users, onSave, onDelete }: {
 export function AutomationsDialog({ open, onOpenChange, projectId, kinds, sprints, users }: Props) {
   const [rows, setRows] = useState<AutomationRow[] | null>(null);
 
-  const load = () => tasksApi.automations(projectId).then(setRows).catch(() => setRows([]));
-  useEffect(() => { if (open && projectId) load(); }, [open, projectId]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const queue = useRef(Promise.resolve());
+  const pending = useRef(0);
+  const reload = () => setRevision(v => v + 1);
+  useEffect(() => {
+    if (!open || !projectId) return;
+    let live = true;
+    setError('');
+    setRows(null);
+    tasksApi.automations(projectId).then(data => {
+      if (live) setRows(data);
+    }).catch(() => {
+      if (live) setError('Could not load automations.');
+    });
+    return () => { live = false; };
+  }, [open, projectId, revision]);
 
-  const save = async (id: string, b: Parameters<typeof tasksApi.patchAutomation>[1]) => {
-    // Optimistic: every control here is a select or a blur-commit, so waiting
-    // for the round trip would make each one feel like it did not take.
-    setRows((prev) => prev?.map((r) => (r.id === id ? { ...r, ...b, trigger_value: 'value' in b ? (b.value ?? null) : r.trigger_value } : r)) ?? prev);
-    await tasksApi.patchAutomation(id, b).catch(load);
+  // A blur and the following click can both save. Send edits in order
+  // and apply the server's normalized row after the last pending edit.
+  const versions = useRef(new Map<string, number>());
+  const change = (work: () => Promise<void>) => {
+    setBusy(true);
+    pending.current++;
+    queue.current = queue.current.then(work).catch(() => {
+      setError('Could not save changes. Reload to check the saved rules.');
+    }).finally(() => {
+      if (--pending.current === 0) setBusy(false);
+    });
+  };
+  const save = (id: string, b: RulePatch) => {
+    const version = (versions.current.get(id) ?? 0) + 1;
+    versions.current.set(id, version);
+    const { trigger, value, ...changes } = b;
+    setRows(prev => prev?.map(r => r.id === id ? {
+      ...r, ...changes, trigger_kind: trigger ?? r.trigger_kind,
+      trigger_value: value === undefined ? r.trigger_value : value,
+    } : r) ?? prev);
+    change(async () => {
+      const saved = await tasksApi.patchAutomation(id, b);
+      if (versions.current.get(id) === version) {
+        setRows(prev => prev?.map(r => r.id === id ? saved : r) ?? prev);
+      }
+    });
   };
 
   return (
     // focusPanel: this dialog's first control is the close button, and Radix's
     // default lands focus there — which opens its "Close" tooltip over the
     // heading the moment the dialog appears. See Modal.
-    <Modal open={open} onOpenChange={onOpenChange} title="Automations" width={520} className="max-h-[80vh]" focusPanel>
+    <Modal open={open} onOpenChange={next => { if (!busy) onOpenChange(next); }} title="Automations" width={520} className="max-h-[80vh]" focusPanel>
+      {error && <div role="alert" className="flex items-center justify-between gap-2 p-3 text-sm text-danger-strong">
+        {error}<Button size="sm" disabled={busy} onClick={reload}>Reload</Button>
+      </div>}
       <div className="scrollarea min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
         <p className="pb-1 text-2xs leading-4 text-faint">
           Rules run on something a person did — a move, a new task, a handover — or on a
@@ -449,7 +499,7 @@ export function AutomationsDialog({ open, onOpenChange, projectId, kinds, sprint
           of them.
         </p>
 
-        {rows === null ? (
+        {error ? null : rows === null ? (
           <p className="py-6 text-center text-sm text-faint">Loading…</p>
         ) : rows.length === 0 ? (
           <p className="flex flex-col items-center gap-2 py-8 text-center text-sm text-faint">
@@ -463,8 +513,15 @@ export function AutomationsDialog({ open, onOpenChange, projectId, kinds, sprint
             kinds={kinds}
             sprints={sprints}
             users={users}
-            onSave={(b) => save(r.id, b as Parameters<typeof tasksApi.patchAutomation>[1])}
-            onDelete={async () => { await tasksApi.deleteAutomation(r.id); load(); }}
+            onSave={(b) => save(r.id, b)}
+            onDuplicate={() => change(async () => {
+              await tasksApi.createAutomation(projectId, {
+                name: 'Copy of ' + (r.name || 'Untitled rule'), trigger: r.trigger_kind,
+                value: r.trigger_value, condition: r.condition, actions: r.actions, active: false,
+              });
+              reload();
+            })}
+            onDelete={() => change(async () => { await tasksApi.deleteAutomation(r.id); reload(); })}
           />
         ))}
       </div>
@@ -474,17 +531,18 @@ export function AutomationsDialog({ open, onOpenChange, projectId, kinds, sprint
           size="sm"
           variant="secondary"
           leftIcon={<Plus size={14} />}
-          onClick={async () => {
+          disabled={busy || !!error || !rows}
+          onClick={() => change(async () => {
             await tasksApi.createAutomation(projectId, {
               name: '',
               trigger: 'status',
               value: 'done',
               actions: [{ type: 'progress', value: 100 }],
             });
-            load();
-          }}
+            reload();
+          })}
         >
-          New rule
+          {busy ? 'Saving…' : 'New rule'}
         </Button>
       </div>
     </Modal>

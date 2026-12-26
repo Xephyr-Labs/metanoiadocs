@@ -112,10 +112,25 @@ async function project(name, icon, color, list) {
     });
     for (const dep of t.deps ?? []) await maya.as.post(`/api/tasks/${tasks[t.ref]}/deps`, { dependsOn: tasks[dep] });
   }
+  return id;
 }
 const { websiteRelaunch, mobileApp } = await import('./content.mjs');
-await project('Website relaunch', '🌐', 'blue', websiteRelaunch);
-await project('Mobile app', '📱', 'purple', mobileApp);
+const websiteId = await project('Website relaunch', '🌐', 'blue', websiteRelaunch);
+const mobileId = await project('Mobile app', '📱', 'purple', mobileApp);
+
+// Add rules after creating the board so they leave the sample tasks intact.
+await maya.as.post(`/api/projects/${websiteId}/automations`, {
+  name: 'Finish the progress bar', trigger: 'status', value: 'done',
+  actions: [{ type: 'progress', value: 100 }],
+});
+await maya.as.post(`/api/projects/${websiteId}/automations`, {
+  name: 'Send overdue work to the lead', trigger: 'due', value: 'overdue', active: false,
+  actions: [{ type: 'assign', userIds: [maya.id] }],
+});
+await maya.as.post(`/api/projects/${mobileId}/automations`, {
+  name: 'Add new tasks to the current sprint', trigger: 'created',
+  actions: [{ type: 'sprint', value: 'active' }],
+});
 
 // ---- conversation on the launch plan ---------------------------------------
 await sam.as.post(`/api/docs/${docs.launch}/comments`, { body: `The redirect map is the real risk here. @maya can we walk it before ${fmt('2026-10-13', 'short')} rather than on it?` });

@@ -1,3 +1,4 @@
+import { ImportPreview } from '../components/ImportPreview';
 import {
   createContext,
   useCallback,
@@ -511,7 +512,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [applyRows]);
 
   const refreshProjects = useCallback(async () => {
-    setProjects(await tasksApi.projects().catch(() => []));
+    await tasksApi.projects().then(setProjects).catch(() => toast('Could not refresh projects.'));
   }, []);
 
   const refreshSpaces = useCallback(async () => {
@@ -1033,6 +1034,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
    * stops the run but keeps everything imported before it, which is why the
    * refresh below happens either way.
    */
+  const [preview, setPreview] = useState<{
+    data: Awaited<ReturnType<typeof docsApi.previewNotion>>;
+    decide: (accept: boolean) => void;
+  } | null>(null);
   const importFiles = useCallback(async (files: File[], folderId: string | null, spaceId?: string): Promise<PageId | null> => {
     let first: PageId | null = null;
     // One file failing no longer abandons the rest: a bad PDF in a selection of
@@ -1043,6 +1048,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       try {
         const kind = archiveKindOf(file);
         if (file.size > (kind ? MAX_ARCHIVE_BYTES : MAX_IMPORT_BYTES)) throw new Error(`it is bigger than ${kind ? 100 : 25} MB`);
+        if (kind === 'notion') {
+          const data = await docsApi.previewNotion(file);
+          const approved = await new Promise<boolean>(resolve => {
+            setPreview({ data, decide: accept => { setPreview(null); resolve(accept); } });
+          });
+          if (!approved) continue;
+        }
         // A zip lands as a new folder of pages; open that folder so they show.
         const row = kind
           ? await docsApi.importArchive(file, kind, folderId, await here(spaceId))
@@ -1061,10 +1073,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       folderExpandedRef.current.add(folderId);
       setFolders((f) => (f[folderId] ? { ...f, [folderId]: { ...f[folderId], expanded: true } } : f));
     }
-    await refresh();
+    await Promise.all([refresh(), refreshProjects()]);
     select(first);
     return first;
-  }, [refresh, select]);
+  }, [refresh, refreshProjects, select]);
 
   const restorePage = useCallback(async (id: PageId) => {
     try {
@@ -1404,7 +1416,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={value}>
+    {children}
+    {preview && <ImportPreview {...preview} />}
+  </Ctx.Provider>;
 }
 
 export function useWorkspace() {

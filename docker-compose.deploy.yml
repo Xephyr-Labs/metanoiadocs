@@ -39,6 +39,7 @@ services:
     environment:
       PORT: "3000"
       BASE_URL: ${BASE_URL:-http://localhost:8092}
+      MCP_OAUTH: ${MCP_OAUTH:-0}
       DATABASE_URL: postgresql://metanoia:${DB_PASSWORD:-metanoia}@db:5432/metanoiadocs
       # Optional: create the admin without the setup screen (unattended installs).
       # Both must be set, and they only apply while no account exists yet.

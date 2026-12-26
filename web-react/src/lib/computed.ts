@@ -5,7 +5,7 @@
 // materialised into a shallow copy of each row's `props` before anything else
 // looks at the list — so filtering, sorting, grouping, the table, the cards and
 // the peek all see them as ordinary values, with no further teaching.
-import { evaluate, type Value } from './formula';
+import { compile, type Value } from './formula';
 import type { PropRow, TaskRow } from './tasksApi';
 import { selectedOptions } from './props';
 
@@ -119,10 +119,7 @@ export interface ComputeContext {
  * Returns the same array when the database has no computed property, so the
  * common case costs nothing and the caller's identity checks still hold.
  *
- * A formula cannot read another formula: one pass, in definition order, and a
- * reference to a computed cell reads as empty. That is a real limit and a
- * deliberate one — the alternative is a dependency graph and cycle detection
- * for a feature whose first use is `prop("Points") * 2`.
+ * Resolve references on demand so column order never affects the result.
  */
 export function withComputed(tasks: TaskRow[], ctx: ComputeContext): TaskRow[] {
   const computed = ctx.props.filter((p) => p.type === 'formula' || p.type === 'rollup');
@@ -130,35 +127,59 @@ export function withComputed(tasks: TaskRow[], ctx: ComputeContext): TaskRow[] {
 
   const byLabel = new Map(ctx.props.map((p) => [p.label.toLowerCase(), p]));
 
+  const formulas = new Map<string, ReturnType<typeof compile>>();
+  const errors = new Map<string, string>();
+  for (const p of computed) {
+    if (p.type !== 'formula') continue;
+    const expression = String((p.config as { expression?: string } | null)?.expression ?? '').trim();
+    if (!expression) continue;
+    try { formulas.set(p.id, compile(expression)); }
+    catch (e) { errors.set(p.id, e instanceof Error ? e.message : 'Invalid formula'); }
+  }
+
   return tasks.map((task) => {
-    const extra: Record<string, unknown> = {};
-    for (const prop of computed) {
-      if (prop.type === 'formula') {
-        const expression = String((prop.config as { expression?: string } | undefined)?.expression ?? '');
-        if (!expression.trim()) { extra[prop.id] = null; continue; }
-        const { value, error } = evaluate(expression, {
-          prop: (label) => {
-            const named = byLabel.get(label.toLowerCase());
-            if (named && named.type !== 'formula' && named.type !== 'rollup') return plainValue(task, named, ctx.users);
-            const built = builtinValue(task, label);
-            return built === undefined ? null : built;
-          },
-          now: ctx.now ?? (() => new Date()),
+    const extra: Record<string, Value> = {};
+    const active = new Set<string>();
+    const failed = new Map(errors);
+    function resolve(prop: PropRow): Value {
+      const id = prop.id;
+      if (failed.has(id)) throw new Error(failed.get(id));
+      if (Object.hasOwn(extra, id)) return extra[id];
+      if (active.has(id)) throw new Error('Circular reference');
+      active.add(id);
+      try {
+        if (prop.type === 'formula') {
+          const fn = formulas.get(id);
+          return extra[id] = fn ? fn({
+            prop: label => {
+              const named = byLabel.get(label.toLowerCase());
+              if (!named) return builtinValue(task, label) ?? null;
+              if (named.id === id) {
+                const builtin = builtinValue(task, label);
+                if (builtin !== undefined) return builtin;
+              }
+              return named.type === 'formula' || named.type === 'rollup'
+                ? resolve(named) : plainValue(task, named, ctx.users);
+            },
+            now: ctx.now ?? (() => new Date()),
+          }) : null;
+        }
+        const config = (prop.config ?? {}) as { relation?: string; target?: string; fn?: RollupFn };
+        const ids = task.relationIds?.[config.relation ?? ''] ?? [];
+        const target = config.target ? ctx.linkedProps.get(config.target) : null;
+        const values = ids.map(key => {
+          const row = ctx.linkedRows.get(key);
+          return row ? target ? plainValue(row, target, ctx.users) : row.title : null;
         });
-        // The message goes in the cell, where whoever wrote the formula can
-        // see it — a table of two hundred rows must not blank over one typo.
-        extra[prop.id] = error ? `⚠ ${error}` : value;
-        continue;
-      }
-      const config = (prop.config ?? {}) as { relation?: string; target?: string; fn?: RollupFn };
-      const ids = (task.relationIds?.[config.relation ?? ''] ?? []) as string[];
-      const target = config.target ? ctx.linkedProps.get(config.target) : null;
-      const values = ids.map((id) => {
-        const row = ctx.linkedRows.get(id);
-        if (!row) return null;
-        return target ? plainValue(row, target, ctx.users) : row.title;
-      });
-      extra[prop.id] = reduceRollup(config.fn ?? 'count', values, ids.length);
+        return extra[id] = reduceRollup(config.fn ?? 'count', values, ids.length);
+      } catch (e) {
+        failed.set(id, e instanceof Error ? e.message : 'Invalid formula');
+        throw e;
+      } finally { active.delete(id); }
+    }
+    for (const p of computed) {
+      try { resolve(p); }
+      catch { extra[p.id] = `⚠ ${failed.get(p.id)}`; }
     }
     return { ...task, props: { ...task.props, ...extra } };
   });

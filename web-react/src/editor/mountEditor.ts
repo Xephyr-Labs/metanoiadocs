@@ -725,7 +725,7 @@ export async function mountEditor(
   // cell of a selected row, column or range (see tableFormat.ts).
   const detachTableFormat = attachTableFormat(editor as unknown as Parameters<typeof attachTableFormat>[0]);
   // A range of cells keeps growing while the page scrolls (see tableDrag.ts).
-  const detachTableDrag = attachTableDrag();
+  const detachTableDrag = attachTableDrag(root);
   // Ctrl/Cmd+A takes the whole page, tables included (selectAll.ts).
   const detachSelectAll = attachSelectAll(editor as unknown as Parameters<typeof attachSelectAll>[0]);
 

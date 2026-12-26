@@ -8,6 +8,7 @@ import {
   Archive,
   CalendarDays,
   CheckSquare,
+  Workflow,
   ChevronDown,
   ChevronRight,
   ExternalLink,
@@ -73,12 +74,13 @@ function NavItem({ icon, label, onClick, trailing, active, alert }: { icon: Reac
     <button
       type="button"
       onClick={onClick}
+      aria-current={active ? 'page' : undefined}
       className={cn(
         'group flex h-7 coarse:h-11 w-full items-center gap-2 rounded-md px-2 text-sm leading-5 transition-colors duration-120',
         active ? 'bg-accent-soft font-medium text-accent-strong' : alert ? 'font-medium text-accent-strong hover:bg-hover' : 'text-ink hover:bg-hover',
       )}
     >
-      <span className={cn('flex h-5 w-5 shrink-0 items-center justify-center', alert ? 'text-accent-strong' : active ? 'text-ink' : 'text-muted group-hover:text-ink')}>{icon}</span>
+      <span className={cn('flex h-5 w-5 shrink-0 items-center justify-center', alert ? 'text-accent-strong' : active ? 'text-accent-strong' : 'text-muted group-hover:text-ink')}>{icon}</span>
       <span className="block h-5 min-w-0 flex-1 !self-center truncate leading-5 text-left">{label}</span>
       {trailing}
     </button>
@@ -92,7 +94,7 @@ function NavItem({ icon, label, onClick, trailing, active, alert }: { icon: Reac
  * it spends colour. Muted lettering in caps is enough to tell a header from a
  * row; telling sections apart is the label's job, not a colour's.
  */
-const headerText = 'mn-side-label min-w-0 flex-1 truncate text-left text-2xs font-semibold uppercase text-muted';
+const headerText = 'mn-side-label min-w-0 flex-1 truncate text-left text-xs font-semibold text-muted';
 
 /**
  * A section label that does not fold.
@@ -496,7 +498,7 @@ export function Sidebar() {
 
   return (
     <aside
-      className="mn-side relative flex h-full shrink-0 bg-canvas max-md:!w-full"
+      className="mn-side relative flex h-full shrink-0 bg-surface max-md:!w-full"
       style={{ width: ws.sidebarWidth, maxWidth: '100%' }}
     >
       <div className="flex min-w-0 flex-1 flex-col">
@@ -546,6 +548,7 @@ export function Sidebar() {
           ) : undefined}
         />
         <NavItem icon={<CheckSquare size={16} />} label="Tasks" active={ws.view === 'tasks'} onClick={ws.openTasks} />
+        <NavItem icon={<Workflow size={16} />} label="Workflows" active={ws.view === 'workflows'} onClick={ws.openWorkflows} />
         {hasCalendar && (
           <NavItem icon={<CalendarDays size={16} />} label="Calendar" active={ws.view === 'calendar'} onClick={ws.openCalendar} />
         )}
@@ -622,7 +625,12 @@ export function Sidebar() {
               24px. IconButton is the same control the rail and the top bar use:
               28px, tooltip-labelled, and it already owns the danger tone that
               Log out was spelling out by hand. */}
-          <IconButton icon={<Settings size={16} />} label="Settings" side="top" onClick={() => ws.setSettingsOpen(true)} />
+          <IconButton icon={<Settings size={16} />} label="Settings" side="top" onClick={() => {
+            // Settings replaces the phone drawer. Leaving both dialogs open
+            // keeps the drawer's scroll lock after the sheet is dismissed.
+            ws.setMobileDrawer(false);
+            ws.setSettingsOpen(true);
+          }} />
           <IconButton icon={<LogOut size={16} />} label="Log out" side="top" tone="danger" onClick={() => auth.logout()} />
         </div>
       </div>

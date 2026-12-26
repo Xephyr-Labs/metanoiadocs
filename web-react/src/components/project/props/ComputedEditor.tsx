@@ -45,7 +45,7 @@ export function FormulaEditor({ prop, onPatch }: {
         </p>
       ) : (
         <p className="pl-6 text-2xs text-faint">
-          Other columns are <code className="font-mono">prop(&quot;Name&quot;)</code>. Try{' '}
+          Reference any column, including formulas and rollups, with <code className="font-mono">prop(&quot;Name&quot;)</code>. Try{' '}
           <code className="font-mono">if(empty(prop(&quot;Due&quot;)), &quot;unscheduled&quot;, dateDiff(now(), prop(&quot;Due&quot;)))</code>.
         </p>
       )}

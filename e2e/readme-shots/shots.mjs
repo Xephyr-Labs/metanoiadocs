@@ -3,6 +3,7 @@
 //
 //   BASE=http://localhost:8097 node readme-shots/shots.mjs
 import { chromium } from 'playwright';
+import { zipSync } from '../../server/src/zip.js';
 
 const BASE = process.env.BASE || 'http://localhost:8097';
 const OUT = new URL('../../assets/screenshots/', import.meta.url).pathname;
@@ -44,6 +45,30 @@ const page = await ctx.newPage();
 await page.goto(BASE + '/');
 await settle(page);
 await shot(page, 'home');
+
+async function captureWorkflows(target, name) {
+  await target.locator('aside').getByRole('button', { name: 'Workflows', exact: true }).click();
+  await target.getByText('Finish the progress bar', { exact: true }).waitFor();
+  await settle(target, 300);
+  await shot(target, name);
+}
+await captureWorkflows(page, 'workflows');
+await page.goto(BASE + '/');
+await settle(page, 300);
+
+await page.getByRole('button', { name: 'Import', exact: true }).first().click();
+const picker = page.waitForEvent('filechooser');
+await page.getByRole('button', { name: /^Notion/ }).click();
+await (await picker).setFiles({ name: 'Research.zip', mimeType: 'application/zip', buffer: zipSync([
+  { name: 'Research.md', data: '# Research\n\n[Interviews](Interviews.csv)' },
+  { name: 'Interviews.csv', data: 'Name,Team,Status\nOnboarding,Product,Planned\nFirst impressions,Design,Done' },
+  { name: 'Interviews/Onboarding.md', data: 'Discuss the first week.' },
+  { name: 'Interviews/First impressions.md', data: 'Review the new home page.' },
+]) });
+await page.getByRole('button', { name: 'Confirm import' }).waitFor();
+await settle(page, 300);
+await shot(page, 'notion-preview');
+await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 
 await page.getByRole('button', { name: /^Inbox/ }).click();
 await settle(page, 800);
@@ -130,6 +155,8 @@ await shot(mobilePage, 'mobile-doc');
 await mobilePage.goto(BASE + '/');
 await settle(mobilePage);
 await shot(mobilePage, 'mobile-home');
+await mobilePage.getByRole('button', { name: 'Menu', exact: true }).tap();
+await captureWorkflows(mobilePage, 'mobile-workflows');
 await mobile.close();
 
 await browser.close();

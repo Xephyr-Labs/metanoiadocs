@@ -253,3 +253,91 @@ test('many entries pointing at one stored blob hit the total cap', () => {
   assert.equal(unzipSync(evil, { maxEntries: 9, maxEntryBytes: 1e6, maxTotalBytes: 1e7 }).size, 5);
   assert.throws(() => unzipSync(evil, { maxEntries: 9, maxEntryBytes: 1e6, maxTotalBytes: 3500 }), /expands past/);
 });
+
+test('Notion links nested pages and prefers complete databases over filtered CSV views', async () => {
+  const parent = 'Brief ' + 'a'.repeat(32);
+  const p = await plan('notion', entries({
+    [parent+'.md']: '[Tasks](Tasks.csv)',
+    [parent+'/Notes.md']: 'Something',
+    'Tasks/Draft.md': 'Draft details',
+    'Tasks.csv': 'Name,Area\nDraft,Web',
+    'Tasks_all.csv': 'Area,Name\nWeb,Draft\n"Web, Mobile",Review',
+  }));
+  assert.equal(p.tables.length, 1);
+  assert.equal(p.summary.rows, 2);
+  assert.equal(p.tables[0].tasks[1].title, 'Review');
+  assert.deepEqual(Object.values(p.tables[0].tasks[1].props), ['Web, Mobile']);
+  assert.equal(byTitle(p,'Notes').parentId, byTitle(p,'Brief').id);
+  assert.equal(byTitle(p,'Brief').markdown, '[['+p.tables[0].docId+']]');
+  assert.match(summaryLines(p.summary).join(' '), /2 rows/);
+});
+
+test('Notion accepts CSV alone and rejects oversized batches before creating pages', async () => {
+  const p = await plan('notion', entries({ 'Tasks_all.csv': 'Name\nDraft' }));
+  assert.equal(p.pages[0].title, 'Tasks');
+  await assert.rejects(plan('notion', entries({ 'Tasks.csv': 'Name\n'+'a\n'.repeat(2001) })), /2,000/);
+});
+
+test('Notion connects only uniquely named row pages', async () => {
+  const p = await plan('notion', entries({
+    'Work.csv': 'Name\nReview\nDraft\nDraft',
+    ['Work/Review ' + 'a'.repeat(32) + '.md']: '# Review\nNotes',
+    'Work/Draft.md': '# Draft',
+  }));
+  assert.equal(p.tables[0].tasks[0].docId, byTitle(p, 'Review').id);
+  assert.equal(byTitle(p, 'Review').taskPage, true);
+  assert.equal(byTitle(p, 'Draft').taskPage, undefined);
+  assert.ok(!p.pages[0].taskPage);
+});
+
+test('Notion keeps large linked CSV attachments and resolves ID-less directories', async () => {
+  const suffix = ' ' + 'a'.repeat(32);
+  const p = await plan('notion', entries({
+    ['Brief'+suffix+'.md']: '[sales](sales.csv)',
+    ['Brief/Notes'+suffix+'.md']: 'notes',
+    'sales.csv': 'Name\n' + 'x\n'.repeat(2001),
+    ['Jobs'+suffix+'.csv']: 'Person,Title\nAmy,Engineer',
+    ['Jobs/Amy'+suffix+'.md']: 'bio',
+  }));
+  assert.equal(p.summary.attachments, 1);
+  assert.equal(p.tables.length, 1);
+  assert.equal(p.tables[0].titleColumn, 'Person');
+  assert.equal(p.tables[0].tasks[0].docId, byTitle(p,'Amy').id);
+  assert.equal(byTitle(p,'Notes').parentId, byTitle(p,'Brief').id);
+});
+
+test('Notion avoids guessing between normalized names', async () => {
+  const p = await plan('notion', entries({
+    'Jobs.csv': 'Name\nAmy',
+    ['Jobs/Amy '+'a'.repeat(32)+'.md']: 'one',
+    ['Jobs/Amy '+'b'.repeat(32)+'.md']: 'two',
+  }));
+  assert.equal(p.tables[0].tasks[0].docId, undefined);
+});
+
+test('Notion keeps both ordinary CSV attachments even with an _all suffix', async () => {
+  const p = await plan('notion', entries({
+    'Overview.md': '[one](Overview/sales.csv) [two](Overview/sales_all.csv) [three](contacts_all.csv)',
+    'Overview/sales.csv': 'Name\nA',
+    'Overview/sales_all.csv': 'Name\nB',
+    'contacts_all.csv': 'Name\nC',
+  }));
+  assert.equal(p.summary.attachments, 3);
+  assert.equal(p.tables, undefined);
+});
+
+test('Notion exact ID paths disambiguate identical page and database names', async () => {
+  const files = {};
+  for (const letter of ['a', 'b']) {
+    const id = ' ' + letter.repeat(32);
+    files['Notes'+id+'.md'] = '# Parent '+letter;
+    files['Notes'+id+'/Child.md'] = '# Child '+letter;
+    files['Tasks'+id+'.csv'] = 'Name\nReview';
+    files['Tasks'+id+'/Review'+id+'.md'] = '# Review '+letter;
+  }
+  const p = await plan('notion', entries(files));
+  for (const [i, letter] of ['a', 'b'].entries()) {
+    assert.equal(byTitle(p, 'Child '+letter).parentId, byTitle(p, 'Parent '+letter).id);
+    assert.equal(p.tables[i].tasks[0].docId, byTitle(p, 'Review '+letter).id);
+  }
+});

@@ -278,10 +278,10 @@ export function EditorBar({ editor, mode, design, onMode, fullWidth, onFullWidth
   // the lists and the link fold into the ⋯ menu, then the marks do. Nothing
   // is ever clipped off the right edge, which is what used to happen.
   return (
-    <div className="mn-editor-bar flex h-9 shrink-0 items-center gap-0.5 px-3 md:px-4">
-      {!edgeless && ws.view === 'doc' && ws.currentPage && (
+    <div data-formatting={!idle || inTable || !!selectedText.trim()} className="mn-editor-bar flex h-9 shrink-0 items-center gap-0.5 px-3 md:px-4">
+      {!edgeless && !!selectedText.trim() && ws.view === 'doc' && ws.currentPage && (
         <DM.Root>
-          <DM.Trigger asChild><button type="button" disabled={!selectedText.trim()} className="flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs text-muted hover:bg-hover hover:text-ink disabled:opacity-40" aria-label="AI actions for selected text">Ask AI<ChevronDown size={12} /></button></DM.Trigger>
+          <DM.Trigger asChild><button type="button" disabled={!selectedText.trim()} className="mn-reveal flex h-7 shrink-0 items-center gap-1 rounded-md bg-accent-soft px-2 text-xs font-medium text-accent-strong hover:bg-selected" aria-label="AI actions for selected text">Ask AI<ChevronDown size={12} /></button></DM.Trigger>
           <DM.Portal><DM.Content sideOffset={5} className="z-50 min-w-40 rounded-lg border border-line bg-panel p-1 shadow-lg">
             {CONTEXTUAL_ACTIONS.map(action => <DM.Item key={action.id} onSelect={() => {
               requestContextualAi({ action: action.id, selection: selectedText, docId: ws.currentPage!.id, title: ws.currentPage!.title });

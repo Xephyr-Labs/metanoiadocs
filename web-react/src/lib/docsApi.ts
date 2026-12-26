@@ -436,6 +436,10 @@ export interface AgentRow {
   last_run?: Pick<AgentRunRow, 'id' | 'status' | 'started_at' | 'finished_at' | 'error'> | null;
 }
 
+export type AgentSummary = Pick<AgentRow, 'name' | 'id'> & {
+  last_run: Pick<AgentRunRow, 'status' | 'started_at' | 'finished_at'>;
+};
+
 export interface AgentInput {
   name?: string; instructions?: string; trigger?: AgentTrigger; targetDocId?: string | null;
   outputMode?: 'suggest' | 'comment'; skillIds?: string[]; enabled?: boolean;
@@ -494,6 +498,13 @@ export const docsApi = {
    * Markdown — as folders and pages. The reply's `warnings` are the summary
    * (pages, folders, attachments, unresolved links, unknown macros).
    */
+  previewNotion: (file: File): Promise<{
+    summary: { pages: number; attachments: number; unresolvedLinks: number };
+    attachments: string[];
+    tables: { name: string; titleColumn: string; columns: string[]; rows: number; linked: number }[];
+  }> => req('/docs/import-archive?kind=notion&preview=1', {
+    method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' },
+  }),
   importArchive: (file: File, kind: string, folderId: string | null, spaceId?: string): Promise<{ id: string; folderId: string; warnings: string[] }> => {
     const q = new URLSearchParams({ name: file.name, kind });
     if (folderId) q.set('folderId', folderId);
@@ -636,6 +647,8 @@ export const docsApi = {
     req(`/comments/${cid}/decision`, { method: 'POST', body: JSON.stringify({ decision }) }),
 
   /** Open Suggesting-mode drafts: your own, plus submitted ones if you can edit. */
+  inlineSuggestions: (docId: string): Promise<{ id: string; kind: string; before: string; after: string }[]> =>
+    req(`/docs/${encodeURIComponent(docId)}/inline-suggestions`),
   suggestions: (docId: string): Promise<SuggestionDraft[]> => req(`/docs/${docId}/suggestions`),
   /** Your open draft of the page, started now if there isn't one. */
   startSuggesting: (docId: string): Promise<SuggestionDraft> => req(`/docs/${docId}/suggestions`, { method: 'POST' }),
@@ -701,6 +714,7 @@ export const docsApi = {
     req('/settings/chat', { method: 'PUT', body: JSON.stringify(body) }),
   webhookDeliveries: (id: string): Promise<DeliveryRow[]> => req(`/webhooks/${id}/deliveries`),
 
+  agentSummary: (): Promise<AgentSummary[]> => req('/workspace-agents?summary=1'),
   agents: (): Promise<{ aiReady: boolean; agents: AgentRow[] }> => req('/workspace-agents'),
   createAgent: (b: AgentInput): Promise<AgentRow> => req('/workspace-agents', { method: 'POST', body: JSON.stringify(b) }),
   patchAgent: (id: string, b: AgentInput): Promise<AgentRow> =>

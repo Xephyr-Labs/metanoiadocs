@@ -107,7 +107,33 @@ function onDragStart(this: DragController, event: MouseEvent) {
  * exported, so it is reached through the first table that is pressed on, from
  * a capturing mousedown, which runs before the table's own listener does.
  */
-export function attachTableDrag(): () => void {
+export function attachTableDrag(root: HTMLElement): () => void {
+  // A touch can start on a td, reveal its handle via the synthesized
+  // mouseenter, then deliver the click to that newly visible handle. Only
+  // a tap that started on the visible control should open the options.
+  const handleOf = (target: EventTarget | null) => target instanceof Element
+    ? target.closest<HTMLElement>('affine-table :is([data-drag-row-id], [data-drag-column-id])')
+    : null;
+  let touched: HTMLElement | null | undefined;
+  const remember = (event: PointerEvent) => {
+    touched = undefined;
+    if (event.pointerType !== 'touch') return;
+    const handle = handleOf(event.target);
+    touched = handle && Number(getComputedStyle(handle).opacity) > 0 ? handle : null;
+  };
+  const guard = (event: MouseEvent) => {
+    const start = touched;
+    touched = undefined;
+    if (start === undefined || event.detail === 0) return;
+    const handle = handleOf(event.target);
+    if (handle && handle !== start) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  root.addEventListener('pointerdown', remember, true);
+  root.addEventListener('click', guard, true);
+
   const onMouseDown = (event: MouseEvent) => {
     const table = event.target instanceof Element
       ? event.target.closest('affine-table') as (Element & { selectionController?: DragController }) | null
@@ -118,5 +144,9 @@ export function attachTableDrag(): () => void {
     document.removeEventListener('mousedown', onMouseDown, true);
   };
   document.addEventListener('mousedown', onMouseDown, true);
-  return () => document.removeEventListener('mousedown', onMouseDown, true);
+  return () => {
+    root.removeEventListener('pointerdown', remember, true);
+    root.removeEventListener('click', guard, true);
+    document.removeEventListener('mousedown', onMouseDown, true);
+  };
 }

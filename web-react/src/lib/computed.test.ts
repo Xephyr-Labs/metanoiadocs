@@ -78,13 +78,22 @@ describe('withComputed', () => {
     expect(String(row.props.f)).toMatch(/^⚠/);
   });
 
-  it('does not let one formula read another', () => {
-    // One pass, in definition order — a dependency graph is a much larger
-    // feature than the first use of this one warrants.
+  it('resolves dependencies in reverse order', () => {
     const a = prop({ id: 'a', label: 'A', type: 'formula', config: { expression: '2' } });
     const b = prop({ id: 'b', label: 'B', type: 'formula', config: { expression: 'prop("A") + 1' } });
-    const [row] = withComputed([task({})], ctx({ props: [a, b] }));
-    expect(row.props.b).toBe(1);
+    const [row] = withComputed([task({})], ctx({ props: [b, a] }));
+    expect(row.props.b).toBe(3);
+  });
+
+  it('isolates circular references and resolves formulas over rollups', () => {
+    const formula = (id: string, expression: string) => prop({ id, label: id, type: 'formula', config: { expression } });
+    const [row] = withComputed([task({ relationIds: { rel: ['x','y'] } })], ctx({ props: [
+      formula('a', 'prop("b")'), formula('b', 'prop("a")'), formula('self', 'prop("self")'),
+      formula('double', 'prop("Count") * 2'),
+      prop({ id: 'count', label: 'Count', type: 'rollup', config: { relation: 'rel', fn: 'count' } }),
+    ] }));
+    for (const key of ['a','b','self']) expect(row.props[key]).toMatch(/Circular/);
+    expect(row.props.double).toBe(4);
   });
 
   it('rolls up a value from the linked rows', () => {
@@ -145,4 +154,9 @@ describe('reduceRollup', () => {
     expect(reduceRollup('percent_checked', [true, false, true, true], 4)).toBe(75);
     expect(reduceRollup('percent_checked', [], 0)).toBe(null);
   });
+});
+
+it('lets a formula use its namesake built-in field', () => {
+  const points = prop({ type: 'formula', label: 'Points', config: { expression: 'prop("Points") * 2' } });
+  expect(withComputed([task({ points: 3 })], ctx({ props: [points] }))[0].props.p).toBe(6);
 });

@@ -11,6 +11,8 @@ import { IconButton } from '../ui/IconButton';
 import { Skeleton } from '../ui/Skeleton';
 import { inCurrentSpace } from '../../lib/spaceTree';
 import { Card, DocCard, TaskBucket } from './cards';
+import { AgentActivity } from './AgentActivity';
+import { WorkflowStarter } from './WorkflowStarter';
 import { NeedsYou } from './NeedsYou';
 import { TodaysMeetings } from './TodaysMeetings';
 import { pageFrame } from '../ui/styles';
@@ -102,7 +104,7 @@ export function Home() {
 
   return (
     <div className="scrollarea h-full overflow-y-auto bg-canvas">
-      <div className={pageFrame}>
+      <div className={pageFrame + " mn-home"}>
         <header className="mb-6 flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
           <div>
             <h1 className="font-display text-2xl font-semibold leading-7 tracking-[-0.03em] text-ink md:text-4xl md:leading-9">
@@ -112,18 +114,19 @@ export function Home() {
               {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
             </p>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             <IconButton icon={<RefreshCw size={16} />} label="Refresh" onClick={reload} />
             {/* Beside New page, because the two are the same decision: start a
                 page empty, or start it from a file you already have. Secondary,
                 because starting empty is the common one. */}
             <Button
+              className="flex-1 sm:flex-none"
               leftIcon={<Upload size={16} />}
               onClick={() => { pickImportFiles().then((f) => { if (f.length) ws.importFiles(f, null); }); }}
             >
               Import
             </Button>
-            <Button variant="primary" leftIcon={<Plus size={16} />} onClick={() => ws.createPage(null)}>
+            <Button className="flex-1 sm:flex-none" variant="primary" leftIcon={<Plus size={16} />} onClick={() => ws.createPage(null)}>
               New page
             </Button>
           </div>
@@ -135,7 +138,9 @@ export function Home() {
 
         {needs && <NeedsYou needs={needs} onChanged={reload} />}
 
+        <AgentActivity key={spaceId} needs={needs} />
         <TodaysMeetings />
+        <WorkflowStarter />
 
 
         {!data ? (
@@ -173,7 +178,7 @@ export function Home() {
                   <h2 className="text-sm font-semibold text-ink">Jump back in</h2>
                   <span className="text-2xs text-faint">Recently opened</span>
                 </div>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 2xl:grid-cols-4">
                   {recents.map((d) => <DocCard key={d.id} doc={d} onOpen={() => ws.select(d.id)} />)}
                 </div>
               </section>

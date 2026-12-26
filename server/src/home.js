@@ -121,7 +121,7 @@ export function registerHomeRoutes(app, { requireUser, wrap }) {
       pool.query(ACTIVITY_SQL(space), [uid, ...sp]),
       pool.query(MY_TASKS_SQL(space), [uid, today, ...sp]),
       pool.query(
-        `SELECT d.id, d.title, d.icon, d.updated_at, u.name AS updated_by_name
+        `SELECT d.id, d.title, d.icon, d.updated_at, u.name AS updated_by_name, left(d.search_text, 240) AS preview
            FROM docs d ${VISIBLE_JOIN}
            LEFT JOIN users u ON u.id = d.updated_by
            LEFT JOIN doc_opens o ON o.doc_id = d.id AND o.user_id = $1

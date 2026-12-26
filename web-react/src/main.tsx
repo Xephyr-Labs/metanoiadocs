@@ -9,7 +9,7 @@ import { WorkspaceProvider } from './store/workspace';
 import './index.css';
 import { installFilePickerFallback } from './editor/filePicker';
 import { installAudioDurationFix } from './lib/recorder';
-import { applyDocFont, applySmallText } from './lib/docPrefs';
+import { applyDensity, applyDocFont, applySmallText } from './lib/docPrefs';
 import { installAppUpdates } from './lib/appUpdate';
 import { canonicalizeLegacyAddress } from './lib/route';
 
@@ -46,6 +46,7 @@ installAppUpdates();
 
 // Apply the saved reading preferences before first paint (no flash of the
 // default face or size).
+applyDensity();
 applySmallText();
 applyDocFont();
 
