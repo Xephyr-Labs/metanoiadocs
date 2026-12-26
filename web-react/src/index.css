@@ -184,19 +184,19 @@
 html.dark {
   /* Wider lightness steps between canvas → surface → hover → selected so active
    * rows, hovers and panels are locatable instead of melting into the canvas. */
-  --canvas: #191919;
-  --surface: #232323;
-  --surface-2: #1e1e1e;
-  --hover: #2a2a29;
-  --selected: #333331;
-  --ink: #e9e9e7;
-  --muted: #a5a5a3;
+  --canvas: #191b1e;
+  --surface: #222529;
+  --surface-2: #1d2023;
+  --hover: #292d31;
+  --selected: #32373d;
+  --ink: #ececea;
+  --muted: #b9bcbf;
   /* Same correction as light: #757573 was 3.2:1 on the dark canvas, and
    * #8a8a87 still dropped to 4.1:1 on a hovered row or a key chip. 4.7 there. */
-  --faint: #949491;
-  --line: #333331;
-  --line-strong: #424240;
-  --accent: #4a9eea;
+  --faint: #a4a9ae;
+  --line: #34383e;
+  --line-strong: #464c53;
+  --accent: #72b8fa;
   --accent-strong: var(--accent);
   --accent-soft: #1d3a57;
   --accent-fill: #2276cf;
@@ -839,7 +839,7 @@ html.dark .mn-toc .outline-viewer-indicator {
   font-variant-numeric: tabular-nums;
 }
 .mn-side-label {
-  letter-spacing: 0.07em;
+  letter-spacing: 0;
 }
 
 /* Page results under the link popup's input (editor/linkSearch.ts). BlockSuite
@@ -983,7 +983,7 @@ body:has(> [data-range-sync-exclude] mobile-menu) [data-radix-popper-content-wra
     display: none;
   }
 }
-@container (max-width: 560px) {
+@container (max-width: 700px) {
   .mn-editor-bar .mn-bar-secondary {
     display: none;
   }
@@ -991,7 +991,7 @@ body:has(> [data-range-sync-exclude] mobile-menu) [data-radix-popper-content-wra
     display: flex;
   }
 }
-@container (max-width: 460px) {
+@container (max-width: 530px) {
   .mn-editor-bar .mn-bar-marks {
     display: none;
   }
@@ -1192,14 +1192,14 @@ affine-editor-container {
  * wrapper, so the gap collapses correctly against the block above. */
 affine-editor-container affine-paragraph:has(.h1),
 affine-editor-container affine-paragraph:has(.h2) {
-  margin-top: 1.9em;
+  margin-top: 1.65em;
   margin-bottom: 0.35em;
 }
 affine-editor-container affine-paragraph:has(.h3),
 affine-editor-container affine-paragraph:has(.h4),
 affine-editor-container affine-paragraph:has(.h5),
 affine-editor-container affine-paragraph:has(.h6) {
-  margin-top: 1.5em;
+  margin-top: 1.3em;
   margin-bottom: 0.3em;
 }
 /* …except the first block in the document, which must not be pushed off. */
@@ -1458,6 +1458,53 @@ affine-editor-container .affine-database-block-table {
   max-width: 100%;
   overflow-x: auto;
 }
+/* BlockSuite leaves invisible handles over every cell along the top and
+ * left edges. A touch must first reveal a handle. Only visible handles
+ * (the ones BlockSuite explicitly reveals) can receive the next tap. */
+@media (pointer: coarse), (hover: none) {
+  affine-table :is([data-drag-row-id], [data-drag-column-id]) {
+    pointer-events: none;
+  }
+  affine-table :is([data-drag-row-id], [data-drag-column-id])[style*="opacity: 1"] {
+    pointer-events: auto;
+    background: var(--surface);
+    color: var(--ink);
+    --three-pointer-icon-color: var(--ink);
+  }
+}
+
+/* The mobile actions portal is mounted on body, outside the editor
+ * theme. Give it its own opaque surface and keep Done above the list. */
+body > div > mobile-menu {
+  background: var(--canvas);
+  color: var(--ink);
+  --affine-text-primary-color: var(--ink);
+  --affine-icon-color: var(--muted);
+  --affine-error-color: var(--danger-strong);
+  font-family: var(--font-ui);
+  inset: 0;
+  height: var(--vv-bottom, 100dvh);
+  box-sizing: border-box;
+  padding-inline: 0;
+}
+body > div > mobile-menu > div:first-child {
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line);
+}
+body > div > mobile-menu > div:first-child > div:last-child {
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-strong) !important;
+}
+body > div > mobile-menu .mobile-menu-body {
+  min-height: 0;
+  padding: 12px;
+  overscroll-behavior: contain;
+  gap: 8px;
+}
+body:has(> div > mobile-menu) affine-keyboard-toolbar { display: none !important; }
+
 /* A table is the densest thing on the page, so give its cells room to breathe
  * and put the grid on our own hairline token.
  *
@@ -1890,4 +1937,59 @@ html.dark {
   --affine-note-shadow-float: 0px 0px 32px 0px rgba(0, 0, 0, .3), 0px 0px 2px 0px rgba(255, 255, 255, .44);
   --affine-note-shadow-paper: 0px 2px 4px 0px rgba(0, 0, 0, .3), 0px 0px 10px #7A7A7A, 0px 6px 12px rgba(0, 0, 0, .4);
   --affine-note-shadow-sticker: 0px 24px 26px -10px rgba(0, 0, 0, .22), 0px 26px 18px -18px rgba(0, 0, 0, .52);
+}
+
+/* Workspace controls share the same spacing preference. Preserve touch sizes. */
+.mn-side .bg-selected { font-weight: 600; }
+.mn-side svg.lucide { stroke-width: 1.7; }
+.mn-side [aria-current="page"] svg { stroke-width: 2; }
+.mn-home { container-type: inline-size; }
+.mn-templates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 1fr));
+  gap: 8px;
+}
+.mn-templates label { min-width: 0; }
+.mn-templates label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.mn-templates label:has(:focus-visible) { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.mn-templates label:has(:disabled) { cursor: wait; }
+@container (max-width: 680px) {
+  .mn-templates { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 767px) {
+  .mn-home { padding: 1.25rem 1rem; }
+  .mn-home .mn-hit, [data-modal-panel] .mn-hit { min-height: 44px; }
+  .mn-home .mn-hit[aria-label], [data-modal-panel] .mn-hit[aria-label] { min-width: 40px; }
+  .mn-home input, [data-modal-panel] input[type=text] { font-size: 16px; }
+  .mn-templates { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .mn-templates label { padding: 10px; }
+  .mn-templates label > span:last-child { display: none; }
+  .mn-board header { min-height: 44px; }
+  .mn-board header button { min-width: 44px; min-height: 44px; }
+}
+@media (min-width: 768px) and (pointer: fine) {
+  html[data-density="comfortable"] .mn-side .h-7 { height: 32px; }
+  html[data-density="compact"] .mn-task-grid [data-grid-cell] { padding-block: 2px; }
+  html[data-density="compact"] .mn-board .mn-task-chip { padding: 8px 10px; }
+  html[data-density="compact"] .mn-board { gap: 8px; padding: 10px; }
+  html[data-density="compact"] .mn-side .mt-3 { margin-top: 6px; }
+}
+.mn-task-grid thead th { background-color: var(--surface); }
+.mn-task-grid [data-grid-cell] { scroll-margin-block: 48px; scroll-margin-inline-start: var(--frozen-width, 0px); }
+.mn-task-grid [data-grid-cell]:first-child { scroll-margin-inline-start: 0; }
+.mn-task-grid [data-grid-cell]:is(:focus, :focus-within) {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -2px;
+  background-color: var(--accent-soft);
+}
+.mn-board [draggable=true] > button { cursor: grab; }
+.mn-board [draggable=true] > button:active { cursor: grabbing; }
+.mn-editor-bar[data-formatting=false] :is(.mn-bar-marks, .mn-bar-secondary, .mn-bar-more) { display: none; }
+.mn-editor-bar { border-bottom: 1px solid var(--line); }
+@media (prefers-reduced-motion: no-preference) {
+  .mn-reveal { animation: mn-reveal 160ms cubic-bezier(.16,1,.3,1); }
+  @keyframes mn-reveal {
+    from { opacity: .5; transform: translateY(-3px); clip-path: inset(0 0 5%); }
+    to { opacity: 1; transform: none; clip-path: inset(0); }
+  }
 }

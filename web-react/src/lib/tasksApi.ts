@@ -461,7 +461,7 @@ export interface MyTask {
 
 export interface HomePayload {
   myTasks: Record<'overdue' | 'today' | 'week' | 'later', MyTask[]>;
-  recentDocs: { id: string; title: string; icon: string; updated_at: string; updated_by_name: string | null }[];
+  recentDocs: { id: string; title: string; icon: string; updated_at: string; preview?: string | null; updated_by_name: string | null }[];
   activity: ActivityRow[];
   projects: ProjectRow[];
   /** Pages you own (server/src/verify.js) that have gone to Needs review. */
@@ -504,6 +504,10 @@ export type AutomationAction =
   | { type: 'priority'; value: number }
   | { type: 'points'; value: number | null }
   | { type: 'progress'; value: number };
+
+export type AutomationSummary = Pick<AutomationRow, 'id' | 'project_id' | 'name' | 'trigger_kind' | 'trigger_value' | 'active'> & {
+  action_count: number;
+};
 
 export interface AutomationRow {
   id: string;
@@ -666,8 +670,11 @@ export const tasksApi = {
   /** Turn it off. The address stops working at once and is not kept. */
   closeForm: (projectId: string) => req(`/projects/${projectId}/form`, { method: 'DELETE' }),
 
+  automationSummary: (signal: AbortSignal): Promise<AutomationSummary[]> => req('/automation-summary', { signal }),
   automations: (projectId: string): Promise<AutomationRow[]> => req(`/projects/${projectId}/automations`),
-  createAutomation: (projectId: string, b: { name?: string; trigger?: AutomationTrigger; value?: string | null; actions?: AutomationAction[]; condition?: Filter[] }): Promise<AutomationRow> =>
+  automationRuns: (projectId: string): Promise<{ id: string; ran_at: string; result: string; name: string; title: string }[]> =>
+    req(`/projects/${projectId}/automation-runs`),
+  createAutomation: (projectId: string, b: { active?: boolean; name?: string; trigger?: AutomationTrigger; value?: string | null; actions?: AutomationAction[]; condition?: Filter[] }): Promise<AutomationRow> =>
     req(`/projects/${projectId}/automations`, { method: 'POST', ...body(b) }),
   patchAutomation: (id: string, b: Partial<{ name: string; trigger: AutomationTrigger; value: string | null; actions: AutomationAction[]; condition: Filter[]; active: boolean; position: number }>): Promise<AutomationRow> =>
     req(`/automations/${id}`, { method: 'PATCH', ...body(b) }),

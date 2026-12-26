@@ -1,3 +1,6 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { vanillaExtractPlugin } from '@vanilla-extract/vite-plugin';
@@ -92,6 +95,22 @@ export default defineConfig({
   // React lives in src/**; BlockSuite web components mount imperatively via a ref.
   plugins: [
     react(),
+    {
+      name: 'compressed-static-assets',
+      apply: 'build',
+      enforce: 'post',
+      writeBundle({ dir }, bundle) {
+        // Vite rewrites dynamic import paths late in generateBundle.
+        // Compress the final bytes only, retaining identity for native apps.
+        if (!dir) return;
+        for (const fileName of Object.keys(bundle)) {
+          if (!/^assets\/[^/]+\.(js|css)$/.test(fileName)) continue;
+          const file = join(dir, fileName);
+          const bytes = readFileSync(file);
+          if (bytes.length >= 4096) writeFileSync(file + '.gz', gzipSync(bytes));
+        }
+      },
+    },
     {
       name: 'version-json',
       generateBundle() {

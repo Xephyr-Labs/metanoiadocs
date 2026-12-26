@@ -10,11 +10,11 @@ type Mode = 'login' | 'signup' | 'setup' | 'forgot';
 
 /** The three sentences that change per mode; everything else is shared. */
 const COPY: Record<Mode, { title: string; sub: string; cta: string }> = {
-  login: { title: 'Welcome back', sub: 'Sign in to your Metanoia workspace.', cta: 'Sign in' },
+  login: { title: 'Welcome back', sub: 'Sign in to work on shared pages, track tasks and review agent edits.', cta: 'Sign in' },
   signup: { title: 'Create your account', sub: 'Invite only — use the email you were invited with.', cta: 'Create account' },
   setup: {
     title: 'Set up your workspace',
-    sub: 'Nobody has claimed this instance yet. The account you create here is the admin.',
+    sub: 'Create the first admin account. Then invite teammates or start with a project template.',
     cta: 'Create admin account',
   },
   forgot: {

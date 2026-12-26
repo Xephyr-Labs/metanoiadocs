@@ -51,6 +51,7 @@ export const DOT = STATUS_DOT as Record<TaskStatus, string>;
  * needs.
  */
 export function Board({ tasks, groups, groupOf, cardProps, users, onMove, onOpen, onAdd, selected, onSelect, focusedId }: Props) {
+  const [moving, setMoving] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   // Once per board, not once per card: "what waits on this" is the reverse of
   // an edge each row carries, and asking it per card walks the list per card.
@@ -69,10 +70,13 @@ export function Board({ tasks, groups, groupOf, cardProps, users, onMove, onOpen
           <div
             key={group.value}
             onDragOver={(e) => { e.preventDefault(); setOver(group.value); }}
-            onDragLeave={() => setOver((s) => (s === group.value ? null : s))}
+            onDragLeave={e => {
+              if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
+              setOver(s => s === group.value ? null : s);
+            }}
             onDrop={(e) => {
               e.preventDefault();
-              setOver(null);
+              setOver(null); setMoving(null);
               const id = e.dataTransfer.getData('text/task-id');
               if (!id) return;
               const last = column[column.length - 1];
@@ -80,13 +84,13 @@ export function Board({ tasks, groups, groupOf, cardProps, users, onMove, onOpen
             }}
             className={cn(
               'flex w-[280px] shrink-0 snap-start flex-col rounded-lg bg-surface p-2 transition-colors duration-120 max-md:w-[84vw]',
-              over === group.value && 'ring-2 ring-inset ring-accent',
+              moving && over === group.value && 'bg-accent-soft ring-1 ring-inset ring-accent',
             )}
           >
             <header className="flex h-8 items-center justify-between px-1.5">
               {/* Set like a section label, not like a heading: four of these sit
                   side by side all day, and the cards under them are the content. */}
-              <span className="flex items-center gap-2 text-3xs font-semibold uppercase tracking-[0.08em] text-muted">
+              <span className="flex items-center gap-2 text-xs font-semibold text-ink">
                 <span aria-hidden className={cn('h-1.5 w-1.5 rounded-full', group.dot)} />
                 {group.label}
                 <span className="rounded-full bg-canvas px-1.5 text-3xs font-medium tabular-nums text-faint ring-1 ring-line">
@@ -111,12 +115,15 @@ export function Board({ tasks, groups, groupOf, cardProps, users, onMove, onOpen
                   key={t.id}
                   data-task-row={t.id}
                   draggable
+                  onDragEnd={() => { setMoving(null); setOver(null); }}
                   onDragStart={(e) => {
                     e.dataTransfer.setData('text/task-id', t.id);
                     e.dataTransfer.effectAllowed = 'move';
+                    setMoving(t.id);
                   }}
                   className={cn(
-                    'group/card relative rounded-lg',
+                    'group/card relative rounded-lg transition-opacity duration-150',
+                    moving === t.id && 'opacity-40',
                     selected?.has(t.id) && 'ring-2 ring-accent-strong',
                     focusedId === t.id && !selected?.has(t.id) && 'ring-2 ring-accent',
                   )}
@@ -137,7 +144,9 @@ export function Board({ tasks, groups, groupOf, cardProps, users, onMove, onOpen
                   <TaskChip task={t} onOpen={() => onOpen(t)} cardProps={cardProps} users={users} links={links.get(t.id)} />
                 </div>
               ))}
-              {!column.length && (
+              {moving && over === group.value ? (
+                <p className="rounded-lg border border-dashed border-accent p-3 text-center text-xs font-medium text-accent-strong">Move to {group.label}</p>
+              ) : !column.length && (
                 <p className="px-2 py-6 text-center text-2xs text-faint">Nothing here</p>
               )}
             </div>

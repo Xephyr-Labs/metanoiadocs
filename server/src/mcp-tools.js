@@ -130,7 +130,7 @@ const fieldsInput = z
   .optional()
   .describe("The board's own columns by label, e.g. { Reviewer: ['Amy', 'cal@example.com'], Priority: 'High' }. People are names, usernames or emails; selects take an option label; null clears.");
 
-export function createMetanoiaMcpServer({ base, headers = {}, zone = DEFAULT_ZONE, signal }) {
+export function createMetanoiaMcpServer({ base, headers = {}, zone = DEFAULT_ZONE, signal, readOnly = false }) {
   const origin = String(base || '').replace(/\/+$/, '');
 
   /** A comment's files with each voice note's transcript ({ status, text }),
@@ -144,6 +144,7 @@ export function createMetanoiaMcpServer({ base, headers = {}, zone = DEFAULT_ZON
       : undefined;
 
   async function api(path, { method = 'GET', body, raw, headers: extra } = {}) {
+    if (readOnly && method !== 'GET') throw new Error('Read access only.');
     const res = await fetch(`${origin}/api${path}`, {
       method,
       headers: {
@@ -165,7 +166,15 @@ export function createMetanoiaMcpServer({ base, headers = {}, zone = DEFAULT_ZON
     return data;
   }
 
-  const server = new McpServer({ name: 'metanoiadocs', version: '1.0.0' });
+  const mcp = new McpServer({ name: 'metanoiadocs', version: '1.0.0' });
+
+  const allowed = new Set(['search_docs', 'list_spaces', 'list_docs', 'read_doc', 'read_comments',
+    'list_folders', 'list_boards', 'list_tasks', 'read_task_comments', 'list_sprints']);
+  const server = readOnly ? {
+    registerTool(name, ...args) {
+      if (allowed.has(name)) return mcp.registerTool(name, ...args);
+    },
+  } : mcp;
 
   // Public origin, for links a person can click.
   const PUBLIC = process.env.BASE_URL || '';
@@ -1822,7 +1831,7 @@ export function createMetanoiaMcpServer({ base, headers = {}, zone = DEFAULT_ZON
     },
   );
 
-  return server;
+  return mcp;
 }
 
 /** Tool names this server registers, in registration order. Used by the drift test. */

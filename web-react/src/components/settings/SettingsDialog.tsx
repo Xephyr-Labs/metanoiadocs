@@ -43,7 +43,7 @@ import { useAuth } from '../../store/auth';
 import { CALENDAR_CONNECT_URL, calendarApi, takeSettingsSection, type CalendarStatus } from '../../lib/calendar';
 import { sendInvite } from '../../lib/api';
 import { docsApi, type AdminToken, type DriveRoot, type DriveStatus, type UserRow } from '../../lib/docsApi';
-import { setSmallText, smallText } from '../../lib/docPrefs';
+import { setSmallText, smallText, density, saveDensity } from '../../lib/docPrefs';
 import { avatarFor } from '../../lib/avatar';
 import { relativeTime } from '../../lib/time';
 import { cn } from '../../lib/cn';
@@ -318,6 +318,7 @@ function PasswordRow() {
 }
 
 function Preferences() {
+  const [spacing, setSpacing] = useState(density);
   const ws = useWorkspace();
   const auth = useAuth();
   // Same switch as the page menu's "Small text" — one owner of the key and the
@@ -414,6 +415,15 @@ function Preferences() {
             />
           }
         />
+        <Row title="Desktop density" desc="Adjust spacing in the sidebar, boards and tables on this device." control={
+          <SegmentedControl aria-label="Desktop density" value={spacing}
+            onChange={value => {
+              if (value !== 'comfortable' && value !== 'compact') return;
+              setSpacing(value);
+              saveDensity(value);
+            }}
+            segments={[{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]} />
+        } />
         <Row title="Smaller text" desc="Reduce the editor font size." control={<Switch on={small} onChange={toggleSmall} />} />
         {canNotify && (
           <Row

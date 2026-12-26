@@ -47,7 +47,7 @@ const REVIEW_SQL = (space) => `
 // decide them): one row per page, opening on its first such suggestion.
 // docs.pending_suggestions is kept by every save (pendingIndex).
 const INLINE_SQL = (space) => `
-  SELECT d.id AS doc_id, d.title AS doc_title, s.id, s.at, s.via,
+  SELECT d.id AS doc_id, d.title AS doc_title, s.id, s.at, coalesce(s.via, CASE WHEN u.kind = 'agent' THEN 'agent' END) AS via,
          coalesce(nullif(u.name, ''), u.email) AS author_name, count(*) OVER () AS total
     FROM docs d ${VISIBLE_JOIN}
     CROSS JOIN LATERAL (

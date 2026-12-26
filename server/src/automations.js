@@ -224,7 +224,10 @@ export async function runActions(task, actions, actorId) {
   const vals = [];
   const set = (sql, v) => { vals.push(v); sets.push(`${sql} = $${vals.length}`); };
 
-  for (const a of cleanActions(actions)) {
+  // Existing rules can set a field twice. SQL permits one assignment
+  // per column, so keep the last requested value for each action.
+  const effective = new Map(cleanActions(actions).map(action => [action.type, action]));
+  for (const a of effective.values()) {
     if (a.type === 'assign') {
       const added = await setAssignees(task.id, a.userIds);
       applied.push({ type: 'assign', added });
@@ -265,8 +268,9 @@ export async function runActions(task, actions, actorId) {
     if (a.type === 'priority') { set('priority', a.value ?? 0); applied.push(a); continue; }
     if (a.type === 'points') { set('points', a.value); applied.push(a); continue; }
     if (a.type === 'progress') {
-      set('progress', Math.max(0, Math.min(100, Math.round(a.value ?? 0))));
-      applied.push(a);
+      const value = Math.max(0, Math.min(100, Math.round(a.value ?? 0)));
+      set('progress', value);
+      applied.push({ type: 'progress', value });
       continue;
     }
   }
@@ -279,6 +283,31 @@ export async function runActions(task, actions, actorId) {
       `UPDATE tasks SET ${sets.join(', ')} WHERE id = $${vals.length} AND deleted_at IS NULL`, vals);
   }
   return applied;
+}
+
+// History is informational. A logging failure must never retry an action.
+async function runRule(task, rule, actorId) {
+  let result;
+  try {
+    const applied = await runActions(task, rule.actions, actorId);
+    result = applied.map(action => {
+      if (action.type === 'assign') return 'assignment updated';
+      if (action.type === 'sprint') return action.value ? 'sprint updated' : 'moved to backlog';
+      return action.type + ' → ' + (action.value ?? 'cleared');
+    }).join(', ') || 'No changes · check actions and sprint availability';
+    return applied;
+  } catch (error) {
+    result = error.code === '23503' ? 'Failed · a referenced item no longer exists'
+      : 'Failed · could not update the task. Check the rule and task.';
+    throw error;
+  } finally {
+    try {
+      await pool.query('INSERT INTO automation_runs (rule_id, task_id, result) VALUES ($1,$2,$3)',
+        [rule.id, task.id, result]);
+      await pool.query(`DELETE FROM automation_runs WHERE id IN
+        (SELECT id FROM automation_runs WHERE rule_id = $1 ORDER BY id DESC OFFSET 50)`, [rule.id]);
+    } catch (error) { console.error('[automation] history:', error.message); }
+  }
 }
 
 /**
@@ -307,7 +336,8 @@ export async function fireTrigger({ task, kind, value = null, actorId }) {
       // The trigger got it this far; the condition decides whether this
       // particular task is one the rule was written for.
       if (!matchesCondition(task, rule.condition)) continue;
-      applied.push(...await runActions(task, rule.actions, actorId));
+      try { applied.push(...await runRule(task, rule, actorId)); }
+      catch (error) { console.error('[automation] rule failed:', error.message); }
     }
     return applied;
   } catch (e) {
@@ -388,7 +418,7 @@ export async function sweepTimeTriggers(today = new Date().toISOString().slice(0
       if (!claim.rowCount) continue;
       // created_by, not null: the actions include assigning, and an assignment
       // with no actor reads as nobody having handed it over.
-      await runActions(task, rule.actions, rule.created_by ?? null);
+      await runRule(task, rule, rule.created_by ?? null);
       fired += 1;
     }
   }
@@ -415,6 +445,26 @@ export function startAutomationSweeper() {
 }
 
 export function registerAutomationRoutes(app, { requireUser, wrap }) {
+  app.get('/api/projects/:id/automation-runs', requireUser, wrap(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT r.id, r.ran_at, r.result, a.name, t.title FROM automation_runs r
+       JOIN automations a ON a.id = r.rule_id
+       JOIN tasks t ON t.id = r.task_id AND t.project_id = a.project_id
+       WHERE a.project_id = $1 AND t.deleted_at IS NULL ORDER BY r.id DESC LIMIT 50`, [req.params.id]);
+    res.json(rows);
+  }));
+
+  // Same project scope as GET /api/projects. Only send listing fields.
+  app.get('/api/automation-summary', requireUser, wrap(async (_req, res) => {
+    const { rows } = await pool.query(
+      `SELECT a.id, a.project_id, a.name, a.trigger_kind, a.trigger_value, a.active,
+              jsonb_array_length(a.actions) AS action_count
+         FROM automations a JOIN projects p ON p.id = a.project_id
+        WHERE p.archived_at IS NULL
+        ORDER BY a.project_id, a.position, a.created_at`);
+    res.json(rows);
+  }));
+
   app.get('/api/projects/:id/automations', requireUser, wrap(async (req, res) => {
     const { rows } = await pool.query(
       `SELECT * FROM automations WHERE project_id = $1 ORDER BY position, created_at`,
@@ -431,11 +481,11 @@ export function registerAutomationRoutes(app, { requireUser, wrap }) {
       [req.params.id]
     );
     const { rows } = await pool.query(
-      `INSERT INTO automations (id, project_id, name, trigger_kind, trigger_value, actions, condition, position, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      `INSERT INTO automations (id, project_id, name, trigger_kind, trigger_value, actions, condition, position, created_by, active)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
       [crypto.randomUUID(), req.params.id, String(req.body?.name || '').slice(0, 120),
        trigger, value, JSON.stringify(cleanActions(req.body?.actions)),
-       JSON.stringify(cleanCondition(req.body?.condition)), pos[0].n, req.user.id]
+       JSON.stringify(cleanCondition(req.body?.condition)), pos[0].n, req.user.id, req.body?.active !== false]
     );
     res.json(rows[0]);
   }));
@@ -489,6 +539,7 @@ export function registerAutomationRoutes(app, { requireUser, wrap }) {
       'SELECT * FROM automations WHERE id = $1 AND project_id = $2',
       [req.params.aid, task[0].project_id]);
     if (!rule[0]) return res.status(404).json({ error: 'no such action on this database' });
+    if (!rule[0].active) return res.status(409).json({ error: 'This rule is paused.' });
     // Pressed by hand, but the condition still holds: "Send to review" should
     // decline a task already in review rather than pretend it did something.
     // Read the whole row — the matcher gates on fields the two-column lookup
@@ -497,7 +548,7 @@ export function registerAutomationRoutes(app, { requireUser, wrap }) {
     if (!matchesCondition(full[0], rule[0].condition)) {
       return res.status(409).json({ error: 'This action does not apply to that task.' });
     }
-    const applied = await runActions(task[0], rule[0].actions, req.user.id);
+    const applied = await runRule(task[0], rule[0], req.user.id);
     res.json({ ok: true, applied });
   }));
 }

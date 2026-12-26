@@ -44,10 +44,11 @@ export function registerMcpRoute(app, { requireUser, port }) {
   // does not create a second, weaker path to the same data.
   const handle = async (req, res) => {
     const headers = {};
-    if (req.headers.authorization) headers.Authorization = req.headers.authorization;
-    if (req.headers.cookie) headers.Cookie = req.headers.cookie;
+    if (req.mcpRead) headers.Authorization = 'Bearer ' + req.mcpRead.secret;
+    else if (req.headers.authorization) headers.Authorization = req.headers.authorization;
+    if (!req.mcpRead && req.headers.cookie) headers.Cookie = req.headers.cookie;
 
-    const server = createMetanoiaMcpServer({ base, headers, zone: zoneOf(req.user) });
+    const server = createMetanoiaMcpServer({ base, headers, zone: zoneOf(req.user), readOnly: !!req.mcpRead });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     // Close both when the client hangs up, or a long-lived SSE reply leaks the
     // server object for as long as the process lives.
@@ -66,7 +67,11 @@ export function registerMcpRoute(app, { requireUser, port }) {
     }
   };
 
-  app.post('/mcp', requireUser, mcpJson, handle);
+  app.post('/mcp', async (req, res, next) => {
+    if (!req.mcpRead) return requireUser(req, res, next);
+    req.user = req.mcpRead.user;
+    next();
+  }, mcpJson, handle);
 
   // Stateless mode has no server-initiated stream and no session to delete.
   // Answer rather than fall through to the SPA catch-all, which would hand an

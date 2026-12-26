@@ -616,6 +616,17 @@ export function workspaceAgents({ pool, getSetting, port, grantOn, hasBody, noti
     // An agent is its owner's: only they see it, change it or run it. Anyone
     // else running it would act with the owner's access.
     app.get('/api/workspace-agents', requireUser, wrap(async (req, res) => {
+      // Home only needs run status. Keep instructions, skills and error
+      // details out of the dashboard and its periodic refresh.
+      if (req.query.summary === '1') {
+        const { rows } = await pool.query(
+          `SELECT a.id, a.name, row_to_json(r) AS last_run
+             FROM workspace_agents a
+             JOIN LATERAL (SELECT status, started_at, finished_at FROM workspace_agent_runs
+                             WHERE agent_id = a.id ORDER BY started_at DESC LIMIT 1) r ON true
+            WHERE a.owner_id = $1 ORDER BY r.started_at DESC`, [req.user.id]);
+        return res.json(rows);
+      }
       const cfg = (await getSetting('ai')) || {};
       const { rows } = await pool.query(
         `SELECT ${AGENT_COLUMNS}, d.title AS target_title,

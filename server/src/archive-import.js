@@ -7,12 +7,14 @@
 // in the blob table, and links between pages rewritten to `[[page-id]]`, the
 // form linkResolver already understands.
 //
-// Three sources, one route (`kind`):
+// Four sources, one route (`kind`):
+//   notion      Markdown & CSV export with linked project pages
 //   confluence  Space export → HTML (confluence-import.js)
 //   obsidian    a vault: [[wiki links]], ![[embeds]], front matter, callouts
 //   markdown    any zip of .md files with relative links (Slab, GitHub wikis…)
 //
 // OneNote is not here: it only exports through Microsoft Graph.
+import { linkNotionRows, notionName, notionPageIndex, notionTables, saveNotionTables } from './notion-import.js';
 import crypto from 'node:crypto';
 import { pool } from './db.js';
 import { unzipSync } from './unzip.js';
@@ -21,7 +23,7 @@ import { planConfluence } from './confluence-import.js';
 import { pageLinksOf } from './blocks.js';
 import { spaceOf, spaceForNew } from './space-move.js';
 
-export const ARCHIVE_KINDS = ['confluence', 'obsidian', 'markdown'];
+export const ARCHIVE_KINDS = ['notion', 'confluence', 'obsidian', 'markdown'];
 /** The compressed upload. What it may inflate to is unzip.js's ZIP_LIMITS. */
 export const MAX_ARCHIVE_BYTES = 100 * 1024 * 1024;
 
@@ -71,6 +73,7 @@ export function attachmentStore(files, saveFile) {
       }
       return cache.get(key);
     },
+    get savedPaths() { return [...cache.keys()].filter(key => cache.get(key)); },
     get count() { return [...cache.values()].filter(Boolean).length; },
   };
 }
@@ -116,22 +119,32 @@ function obsidianProse(line) {
 
 async function planMarkdown(kind, files, { store, newId, report, rootName }) {
   const keys = [...files.keys()].filter((k) => MARKDOWN.test(k)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const tables = kind === 'notion' ? notionTables(files, newId) : new Map();
+  keys.push(...tables.keys());
+  const display = name => kind === 'notion' ? notionName(name) : name;
   if (!keys.length) throw new Error('There are no Markdown (.md) files in that zip.');
 
   const rootId = newId();
-  const folders = [{ id: rootId, name: rootName.slice(0, 200), parentId: null }];
+  const folders = [{ id: rootId, name: display(rootName).slice(0, 200), parentId: null }];
   const folderIds = new Map([['', rootId]]);
   const folderFor = (dir) => {
     if (folderIds.has(dir)) return folderIds.get(dir);
     const cut = dir.lastIndexOf('/');
     const id = newId();
-    folders.push({ id, name: dir.slice(cut + 1).slice(0, 200), parentId: folderFor(cut < 0 ? '' : dir.slice(0, cut)) });
+    folders.push({ id, name: display(dir.slice(cut + 1)).slice(0, 200), parentId: folderFor(cut < 0 ? '' : dir.slice(0, cut)) });
     folderIds.set(dir, id);
     return id;
   };
 
   const pageIds = new Map(keys.map((k) => [k, newId()]));
+  for (const [key, table] of tables) {
+    table.docId = pageIds.get(key);
+    pageIds.set(table.all, table.docId);
+  }
+  const parentPage = kind === 'notion' ? notionPageIndex(pageIds) : null;
+  const rowPages = tables.size ? linkNotionRows(tables, pageIds) : new Set();
   const lowerPaths = new Map([...files.keys()].map((k) => [k.toLowerCase(), k]));
+  for (const key of tables.keys()) lowerPaths.set(key.toLowerCase(), key);
   const byBase = new Map();
   for (const k of files.keys()) {
     const b = k.slice(k.lastIndexOf('/') + 1).toLowerCase();
@@ -207,9 +220,10 @@ async function planMarkdown(kind, files, { store, newId, report, rootName }) {
 
   const pages = [];
   for (const key of keys) {
-    const raw = files.get(key).toString('utf8').replace(/\r\n?/g, '\n');
+    const table = tables.get(key);
+    const raw = table ? `[Open project](/db/${table.id})` : files.get(key).toString('utf8').replace(/\r\n?/g, '\n');
     const body = stripFrontMatter(raw);
-    let md = await mapProse(body, async (p) => rewrite(kind === 'obsidian' ? obsidianProse(p) : p, key));
+    let md = table ? raw : await mapProse(body, async (p) => rewrite(kind === 'obsidian' ? obsidianProse(p) : p, key));
     const base = key.slice(key.lastIndexOf('/') + 1).replace(MARKDOWN, '');
     if (kind === 'obsidian') {
       // Page properties are workspace-wide typed definitions; an import must not
@@ -221,14 +235,16 @@ async function planMarkdown(kind, files, { store, newId, report, rootName }) {
     const cut = key.lastIndexOf('/');
     pages.push({
       id: pageIds.get(key),
+      ...(rowPages.has(pageIds.get(key)) ? { taskPage: true } : {}),
       // Obsidian names a note by its file; elsewhere the first heading is the title.
-      title: kind === 'obsidian' ? base.slice(0, 200) : titleFromMarkdown(md, base),
+      title: table?.name ?? (kind === 'obsidian' ? base.slice(0, 200) : titleFromMarkdown(md, display(base))),
       folderId: folderFor(cut < 0 ? '' : key.slice(0, cut)),
-      parentId: null,
+      parentId: parentPage && cut > 0 ? parentPage(key.slice(0, cut)) : null,
       markdown: md,
     });
   }
-  return { folders, pages };
+  if (tables.size) pages.sort((a,b) => Number(!!a.taskPage) - Number(!!b.taskPage));
+  return { folders, pages, ...(tables.size ? { tables: [...tables.values()] } : {}) };
 }
 
 // ── plan ───────────────────────────────────────────────────────────────────
@@ -252,7 +268,9 @@ export async function planArchive(kind, rawFiles, { saveFile, rootName = 'Import
   const unresolved = [...new Set(report.unresolved)];
   return {
     ...plan,
+    ...(kind === 'notion' ? { attachmentPaths: store.savedPaths } : {}),
     summary: {
+      ...(plan.tables ? { databases: plan.tables.length, rows: plan.tables.reduce((n,t) => n+t.tasks.length,0) } : {}),
       pages: plan.pages.length, folders: plan.folders.length, attachments: store.count,
       unresolvedLinks: report.unresolved.length, unresolved: unresolved.slice(0, 20), unknownMacros: report.macros,
     },
@@ -263,6 +281,7 @@ export async function planArchive(kind, rawFiles, { saveFile, rootName = 'Import
 export function summaryLines(s) {
   const n = (k, one, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
   const lines = [`Imported ${n(s.pages, 'page')}, ${n(s.folders, 'folder')}, ${n(s.attachments, 'attachment')}.`];
+  if (s.databases) lines.push(`Created ${n(s.databases, 'project')} with ${n(s.rows, 'row')}. Columns are text. Views, formulas and relations were not recreated.`);
   if (s.unresolvedLinks) {
     lines.push(`${n(s.unresolvedLinks, 'link')} could not be resolved and ${s.unresolvedLinks === 1 ? 'was' : 'were'} left as written: ${s.unresolved.join(', ')}${s.unresolvedLinks > s.unresolved.length ? ', …' : ''}.`);
   }
@@ -298,15 +317,24 @@ export function registerArchiveRoutes(app, { requireUser, wrap, createDocRow, st
     if (importing) return res.status(429).json({ error: 'Another import is running, try again in a minute.' });
     importing = true;
     try {
+    const preview = kind === 'notion' && req.query.preview === '1';
     let plan;
     try {
       const files = unzipSync(req.body);
-      plan = await planArchive(kind, files, { saveFile: saveBlob, rootName: name.replace(/\.zip$/i, '') || 'Import' });
+      plan = await planArchive(kind, files, { saveFile: preview ? async () => '/preview' : saveBlob, rootName: name.replace(/\.zip$/i, '') || 'Import' });
     } catch (e) {
       // 415 like the single-file import: the request was fine, the file was not.
       return res.status(415).json({ error: e.message });
     }
 
+    if (preview) return res.json({
+      summary: plan.summary,
+      attachments: plan.attachmentPaths,
+      tables: (plan.tables ?? []).map(t => ({
+        name: t.name, titleColumn: t.titleColumn, columns: t.columns.map(c => c.label),
+        rows: t.tasks.length, linked: t.tasks.filter(row => row.docId).length,
+      })),
+    });
     const spaceId = await spaceForNew(pool, { folderSpace: await spaceOf(pool, 'folder', folderId), requested: req.query.spaceId });
     const folderIds = [];
     const pageIds = [];
@@ -328,8 +356,8 @@ export function registerArchiveRoutes(app, { requireUser, wrap, createDocRow, st
         // after that must still find the page when rolling back.
         pageIds.push(p.id);
         await createDocRow({
-          id: p.id, title: p.title, icon: '📄', userId: req.user.id, folderId: p.folderId, spaceId,
-          visibility: 'team', kind: 'doc', content: p.markdown, links,
+          id: p.id, title: p.title, icon: '📄', userId: req.user.id, folderId: p.taskPage ? null : p.folderId, spaceId,
+          visibility: 'team', kind: p.taskPage ? 'task' : 'doc', content: p.markdown, links,
         });
       }
       // Targets did not exist yet when each page was written, so their link rows
@@ -339,6 +367,7 @@ export function registerArchiveRoutes(app, { requireUser, wrap, createDocRow, st
         const { rows } = await pool.query('SELECT state FROM doc_states WHERE doc_id = $1', [p.id]);
         if (rows[0]) await storeLinks(p.id, pageLinksOf(rows[0].state));
       }
+      if (plan.tables) await saveNotionTables(pool, plan.tables, req.user.id, spaceId);
     } catch (e) {
       await pool.query('DELETE FROM docs WHERE id = ANY($1)', [pageIds]).catch(() => {});
       await pool.query('DELETE FROM folders WHERE id = ANY($1)', [folderIds]).catch(() => {});

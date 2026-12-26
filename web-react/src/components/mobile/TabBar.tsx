@@ -23,17 +23,17 @@ function Tab({ icon, label, active, badge, onClick }: {
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'relative flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap text-[11px] font-medium leading-none',
+        'relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap text-[11px] font-medium leading-none',
         'transition-[color,transform] duration-120 ease-out active:scale-95',
         'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
         active ? 'text-accent-strong' : 'text-muted',
       )}
     >
-      <span className="relative">
+      <span className={cn('relative rounded-lg px-3 py-1 transition-colors duration-150', active && 'bg-accent-soft')}>
         {icon}
         {!!badge && (
           // Same pill as the drawer's Inbox row: accent-strong keeps white lettering legible.
-          <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-fill px-1 text-3xs font-semibold text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-fill px-1 text-3xs font-semibold text-white">
             {badge > 99 ? '99+' : badge}
           </span>
         )}

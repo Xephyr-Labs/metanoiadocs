@@ -59,6 +59,7 @@ import { wouldFolderCycle } from './folders.js';
 import { bodyHtml, printHtml } from './print.js';
 import { docxFromMarkdown } from './docx.js';
 import { fileToMarkdown, IMPORT_EXTENSIONS } from './import.js';
+import { registerMcpOAuth } from './mcp-oauth.js';
 import { bodyError, jsonUnlessMcp, registerMcpRoute } from './mcp-http.js';
 import { attachmentDisposition, keyMatchesBytes } from './blob-rules.js';
 import { resolveVerdict } from './comment-resolve.js';
@@ -199,6 +200,9 @@ app.get('/health', async (_req, res) => {
 
 // Remote MCP endpoint. Registered here, above the SPA catch-all, so an MCP
 // client never gets index.html back instead of a JSON-RPC reply.
+if (process.env.MCP_OAUTH === '1') {
+  registerMcpOAuth(app, { baseUrl: BASE_URL, session: req => cookie.parse(req.headers.cookie || '')[COOKIE], userForSession });
+}
 registerMcpRoute(app, { requireUser, port: PORT });
 
 function sessionToken(req) {
@@ -3714,7 +3718,23 @@ registerReactionRoutes(app, { requireUser, wrap, grantOn, canComment, changed: c
 // stale: let the browser keep them for a year without asking. index.html, sw.js
 // and the manifest fall through to the default (revalidate) below — they are
 // what points at the new hashes after a deploy.
-app.use('/assets', express.static(path.join(WEB_DIST, 'assets'), { immutable: true, maxAge: '1y' }));
+const assetRoot = path.join(WEB_DIST, 'assets');
+const assetCache = { immutable: true, maxAge: '1y' };
+const compressed = express.static(assetRoot, {
+  ...assetCache,
+  setHeaders(res, file) {
+    res.type(file.endsWith('.js.gz') ? 'js' : 'css');
+    res.set('Content-Encoding', 'gzip');
+  },
+});
+app.use('/assets', (req, res, next) => {
+  if (!/^\/[\w.-]+\.(js|css)$/.test(req.path)) return next();
+  res.vary('Accept-Encoding');
+  if (!req.headers['accept-encoding'] || req.acceptsEncodings('gzip', 'identity') !== 'gzip' || req.headers.range) return next();
+  const original = req.url;
+  req.url = req.path + '.gz';
+  compressed(req, res, error => { req.url = original; next(error); });
+}, express.static(assetRoot, assetCache));
 app.use(express.static(WEB_DIST));
 // Projects/tasks and the home dashboard live in their own modules — this file
 // is long enough. Must register before the SPA catch-all below.

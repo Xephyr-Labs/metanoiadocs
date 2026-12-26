@@ -85,6 +85,7 @@ jobs:
       DATABASE_URL: postgresql://metanoia:ci@localhost:5432/metanoiadocs
       PORT: '8092'
       BASE_URL: http://localhost:8092
+      MCP_OAUTH: '1'
       ADMIN_EMAIL: ci@example.com
       ADMIN_PASSWORD: ci-password-1
     steps:
@@ -116,7 +117,10 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
+          node asset-delivery.mjs
           npm run perf
+          node workspace-start/run.mjs
+          node mobile-touch/run.mjs
       - name: Server log
         if: failure()
         run: cat server.log

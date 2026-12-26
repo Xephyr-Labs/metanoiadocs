@@ -1,19 +1,18 @@
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
-import { useEffect, useRef } from 'react';
+import { PageSkeleton } from './components/ui/Skeleton';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { isNativeApp, minimizeApp, onBackButton, startPush, syncStatusBar } from './lib/nativeApp';
 import { TabBar } from './components/mobile/TabBar';
 import { SideDrawer } from './components/ui/SideDrawer';
 
 import { CommandPalette } from './components/palette/CommandPalette';
 import { AllDocsView } from './components/docs/AllDocsView';
-import { DriveView } from './components/drive/DriveView';
 import { EditorArea } from './components/editor/EditorArea';
 import { FolderView } from './components/folder/FolderView';
 import { SpaceView } from './components/spaces/SpaceView';
 import { HistoryView } from './components/history/HistoryView';
 import { Home } from './components/home/Home';
 import { WorkflowsPage } from './components/workflows/WorkflowsPage';
-import { ProjectView } from './components/project/ProjectView';
 import { RightPanel } from './components/panel/RightPanel';
 import { SettingsDialog } from './components/settings/SettingsDialog';
 import { ShareDialog } from './components/share/ShareDialog';
@@ -23,8 +22,6 @@ import { QuickCapture } from './components/capture/QuickCapture';
 import { TrashDialog } from './components/trash/TrashDialog';
 import { useDesktopNotifications } from './hooks/useDesktopNotifications';
 import { InboxDialog } from './components/inbox/InboxDialog';
-import { TasksView } from './components/tasks/TasksView';
-import { CalendarPage } from './components/calendar/CalendarPage';
 import { TagView } from './components/tags/TagView';
 import { Sidebar } from './components/sidebar/Sidebar';
 import { TopBar } from './components/topbar/TopBar';
@@ -36,6 +33,14 @@ import { usePrefetchEditor } from './editor/LazyEditor';
 import { useWorkspace } from './store/workspace';
 import { takeCalendarReturn } from './lib/calendar';
 import { toast } from './lib/toast';
+
+const ProjectView = lazy(() => import('./components/project/ProjectView').then(m => ({ default: m.ProjectView })));
+
+const CalendarPage = lazy(() => import('./components/calendar/CalendarPage').then(m => ({ default: m.CalendarPage })));
+
+const TasksView = lazy(() => import('./components/tasks/TasksView').then(m => ({ default: m.TasksView })));
+
+const DriveView = lazy(() => import('./components/drive/DriveView').then(m => ({ default: m.DriveView })));
 
 export default function App() {
   useDesktopNotifications();
@@ -125,6 +130,7 @@ export default function App() {
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar />
           <main id="main" tabIndex={-1} className="min-h-0 flex-1 outline-none">
+            <Suspense fallback={<PageSkeleton />}>
             {ws.view === 'home' ? <Home />
               : ws.view === 'workflows' ? <WorkflowsPage />
               : ws.view === 'docs' ? <AllDocsView />
@@ -135,6 +141,7 @@ export default function App() {
               : ws.view === 'folder' ? <FolderView />
               : ws.view === 'space' ? <SpaceView />
               : <EditorArea />}
+            </Suspense>
           </main>
           {isMobile && <TabBar />}
         </div>

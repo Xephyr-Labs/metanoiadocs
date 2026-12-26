@@ -174,6 +174,47 @@ function ResizeHandle({ width, onResize, onReset }: {
 // Sprint at +5, the dates at +8, Points at +10, Status at +11 and Files at
 // +25. One inset, owned by the control, is what makes a column line up with
 // its own heading and with the column beside it.
+// Move only from a focused cell. Inputs, menus and column resize handles
+// keep their native arrows. Group labels and the action column are skipped.
+function moveCell(e: React.KeyboardEvent<HTMLTableElement>) {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  const cell = e.target;
+  if (!(cell instanceof HTMLTableCellElement) || !cell.hasAttribute('data-grid-cell')) return;
+  const row = cell.closest('tr');
+  if (!row) return;
+  const rows = Array.from(e.currentTarget.querySelectorAll<HTMLTableRowElement>('tbody tr[data-task-row]'));
+  const y = rows.indexOf(row);
+  const x = cell.cellIndex;
+  let next: Element | undefined;
+  switch (e.key) {
+    case 'ArrowLeft': next = row.cells[x-1]; break;
+    case 'ArrowRight': next = row.cells[x+1]; break;
+    case 'ArrowUp': next = rows[y-1]?.cells[x]; break;
+    case 'ArrowDown': next = rows[y+1]?.cells[x]; break;
+    case 'Home': next = row.cells[0]; break;
+    case 'End': next = row.cells[row.cells.length-2]; break;
+    case 'Enter':
+    case 'F2': {
+      e.stopPropagation();
+      e.preventDefault();
+      const field = cell.querySelector<HTMLElement>('input:not([type=checkbox]),textarea,select,[contenteditable=true]') ??
+        cell.querySelector<HTMLElement>('button:not([disabled]):not([role=checkbox]),[role=button]');
+      field?.focus();
+      if (field?.matches('button,[role=button]')) field.click();
+      return;
+    }
+    default: return;
+  }
+  e.preventDefault();
+  e.stopPropagation();
+  if (next instanceof HTMLElement && next.hasAttribute('data-grid-cell')) {
+    const frozenWidth = row.cells[0].getBoundingClientRect().width;
+    e.currentTarget.style.setProperty('--frozen-width', frozenWidth + 'px');
+    next.focus({ preventScroll: true });
+    next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+}
+
 const cell = 'py-1.5';
 // whitespace-nowrap: a two-word column name breaking onto a second line
 // ("Files & / media") made the header row taller than any data row.
@@ -284,8 +325,13 @@ function TitleCell({ value, wrap, onCommit, onOpen }: {
       onKeyDown={(e) => {
         // Enter commits rather than inserting a newline — a task title is one
         // line of text, and the row below is where the eye goes next.
-        if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
-        if (e.key === 'Escape') { e.currentTarget.value = value; e.currentTarget.blur(); }
+        if (e.key === 'Enter' || e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.key === 'Escape') e.currentTarget.value = value;
+          const cell = e.currentTarget.closest<HTMLElement>('[data-grid-cell]');
+          if (cell) cell.focus(); else e.currentTarget.blur();
+        }
       }}
       className={cn(
         input,
@@ -473,7 +519,8 @@ export function TaskTable({
           no padding: the first column lines up with the text above it. */}
       <div className={cn('mn-scroll-cue-end scrollarea', auto ? 'overflow-x-auto overflow-y-hidden pb-1' : 'flex-1 overflow-auto p-4')}>
       <table
-        className={cn('border-collapse text-sm', auto ? 'w-auto' : 'w-full')}
+        onKeyDown={moveCell}
+        className={cn('mn-task-grid border-collapse text-sm', auto ? 'w-auto' : 'w-full')}
         // At least the text column wide, wider only when the columns need it —
         // set by the embedding block, which knows how wide the text is.
         style={auto ? { minWidth: 'var(--mn-db-text, 100%)' } : undefined}
@@ -559,16 +606,16 @@ export function TaskTable({
               data-task-row={t.id}
               className={cn(
                 'group border-b border-line last:border-0 hover:bg-hover',
-                selected?.has(t.id) && 'bg-selected hover:bg-selected',
+                selected?.has(t.id) && 'bg-accent-soft hover:bg-accent-soft',
                 focusedId === t.id && 'outline outline-2 -outline-offset-2 outline-accent',
               )}
             >
-              <td className={cn(
+              <td data-grid-cell="" tabIndex={t.id === tasks[0]?.id ? 0 : -1} className={cn(
                 cell, frozen,
                 // The frozen cell paints its own ground, so a selected row has
                 // to repaint it here too or the title column alone stays white
                 // while the rest of the row is tinted.
-                selected?.has(t.id) ? 'bg-selected' : 'bg-canvas group-hover:bg-hover',
+                selected?.has(t.id) ? 'bg-accent-soft' : 'bg-canvas group-hover:bg-hover',
                 wrap ? 'align-top' : 'align-middle',
               )}>
                 <span className="flex items-start gap-1.5">
@@ -592,7 +639,7 @@ export function TaskTable({
                 </span>
               </td>
               {props.map((p) => (
-                <td key={p.id} className={cn(cell, text)}>
+                <td data-grid-cell="" tabIndex={-1} key={p.id} className={cn(cell, text)}>
                   <PropertyCell
                     prop={p}
                     task={t}

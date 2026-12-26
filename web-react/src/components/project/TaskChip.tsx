@@ -5,7 +5,7 @@
  *         done · overdue · in progress · with cover · empty title ·
  *         blocked · waiting on nothing · others waiting · links unknown
  */
-import { Link2 } from 'lucide-react';
+import { Flag, Link2 } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { isImageFile, isVideoFile, type StoredFile } from '../../lib/uploads';
 import type { TaskLinks } from '../../lib/taskTree';
@@ -71,12 +71,16 @@ export function TaskChip({ task, onOpen, compact, flush, cover, cardProps, users
       type="button"
       onClick={onOpen}
       className={cn(
-        'w-full p-3 text-left transition-[background-color,border-color,box-shadow] duration-120',
+        'mn-task-chip w-full p-3 text-left transition-[background-color,border-color,box-shadow] duration-120',
         'hover:bg-hover active:bg-selected',
         flush ? 'bg-transparent' : 'rounded-lg border border-line bg-canvas hover:border-line-strong hover:shadow-subtle',
       )}
     >
       <div className="flex items-start gap-1.5">
+        {task.priority >= 3 && !isClosed(task.status) && (
+          <Flag size={14} aria-label={task.priority === 4 ? 'Urgent priority' : 'High priority'}
+            className={cn('mt-0.5 shrink-0', task.priority === 4 ? 'fill-current text-danger-strong' : 'text-accent-strong')} />
+        )}
         {/* A milestone is drawn by its own property chip now, so the title row
             is just the title — one less thing competing with it. */}
         <span className={cn('flex-1 text-sm font-semibold leading-5 text-ink', isClosed(task.status) && 'line-through text-muted')}>
@@ -93,8 +97,8 @@ export function TaskChip({ task, onOpen, compact, flush, cover, cardProps, users
       ) : null}
 
       {task.progress > 0 && !isClosed(task.status) && (
-        <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-line">
-          <div className="h-full rounded-full bg-accent" style={{ width: `${task.progress}%` }} />
+        <div role="progressbar" aria-label="Task progress" aria-valuenow={task.progress} className="mt-2.5 h-[3px] overflow-hidden rounded-full bg-line">
+          <div className="h-full rounded-full bg-accent transition-[width] duration-150" style={{ width: `${task.progress}%` }} />
         </div>
       )}
 

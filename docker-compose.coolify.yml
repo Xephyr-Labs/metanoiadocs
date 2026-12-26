@@ -36,6 +36,7 @@ services:
       # the same string — hence one variable, used twice.
       - SERVICE_FQDN_SERVER_3000
       - BASE_URL=${SERVICE_FQDN_SERVER_3000}
+      - MCP_OAUTH=${MCP_OAUTH:-0}
       - PORT=3000
       - DATABASE_URL=postgresql://metanoia:${SERVICE_PASSWORD_DB}@db:5432/metanoiadocs
       # Optional: create the admin without the setup screen. Both must be set,

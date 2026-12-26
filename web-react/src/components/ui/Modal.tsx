@@ -91,13 +91,13 @@ export function Modal({
                 className={cn(
                   'fixed inset-0 z-50 flex justify-center',
                   // Padding first — tailwind-merge lets the later pt-[12vh] win.
-                  asSheet ? 'items-end p-0 sm:items-center sm:p-4' : 'items-center p-4',
+                  asSheet ? 'items-end p-0 md:items-center md:p-4' : 'items-center p-4',
                   placement === 'top' && !phone && 'items-start pt-[12vh]',
                 )}
               >
                 <motion.div
                   {...(phone ? SHEET_MOTION : panelMotion(placement))}
-                  transition={{ duration: phone ? 0.24 : 0.16, ease: EASE }}
+                  transition={{ duration: phone ? 0.18 : 0.16, ease: EASE }}
                   // Pulled down by its handle only: dragging the whole panel
                   // would swallow the scroll of the list inside it.
                   drag={phone ? 'y' : false}
@@ -111,7 +111,7 @@ export function Modal({
                   style={{ maxWidth: phone ? undefined : `min(92vw, ${width}px)` }}
                   className={cn(
                     'pointer-events-auto flex w-full flex-col overflow-hidden border border-line bg-canvas shadow-modal outline-none',
-                    asSheet ? 'max-h-[88dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)] sm:rounded-xl sm:pb-0' : 'rounded-xl',
+                    asSheet ? 'max-h-[88dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)] md:rounded-xl md:pb-0' : 'rounded-xl',
                     className,
                     // After the call site's classes: a desktop width or height
                     // must not turn the phone sheet back into a floating card.

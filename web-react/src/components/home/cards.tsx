@@ -1,3 +1,4 @@
+import { docExcerpt } from '../../lib/docExcerpt';
 import { MoreHorizontal } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '../../lib/cn';
@@ -31,18 +32,19 @@ export function Card({ title, action, children, className }: {
 }
 
 export function DocCard({ doc, onOpen }: {
-  doc: { id: string; title: string; icon: string; updated_at: string; updated_by_name?: string | null };
+  doc: { id: string; title: string; icon: string; updated_at: string; preview?: string | null; updated_by_name?: string | null };
   onOpen: () => void;
 }) {
   // A menu cannot live inside the card's own <button>, so the card is a box
   // with the button filling it and the menu sitting on top in the corner.
   const menu = useDocMenu(doc.id, { noTrash: true });
+  const excerpt = docExcerpt(doc.preview, doc.title);
   return (
     <div className="group relative h-full">
       <button
         type="button"
         onClick={onOpen}
-        className="flex h-full w-full items-start gap-2.5 rounded-lg border border-line bg-canvas p-3 pr-8 text-left transition-colors duration-120 hover:border-line-strong hover:bg-hover"
+        className="flex h-full w-full items-start gap-2.5 rounded-xl border border-line bg-canvas p-3 pr-10 text-left transition-colors duration-120 hover:border-line-strong hover:bg-hover"
       >
         {/* Icon inline with the name, not floating above it: a 132px-tall box
             holding one line of text and an emoji was mostly empty space. It
@@ -52,12 +54,13 @@ export function DocCard({ doc, onOpen }: {
         <span className="shrink-0 text-base leading-5">{doc.icon || '📄'}</span>
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-sm font-medium leading-5 text-ink">{doc.title || 'Untitled'}</span>
-          <span className="mt-0.5 block truncate text-2xs text-faint">
+          {excerpt && <span className="mt-1 line-clamp-2 break-words text-xs leading-5 text-muted">{excerpt}</span>}
+          <span className="mt-2 block truncate text-2xs text-faint">
             {doc.updated_by_name ? `${doc.updated_by_name} · ` : ''}{relativeTime(doc.updated_at)}
           </span>
         </span>
       </button>
-      <span className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 transition-opacity duration-120 focus-within:opacity-100 group-hover:opacity-100">
+      <span className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 transition-opacity duration-120 focus-within:opacity-100 group-hover:opacity-100 coarse:opacity-100">
         <Menu
           align="end"
           items={menu}
