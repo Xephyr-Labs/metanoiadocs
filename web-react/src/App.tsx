@@ -2,8 +2,7 @@ import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { PageSkeleton } from './components/ui/Skeleton';
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { isNativeApp, minimizeApp, onBackButton, startPush, syncStatusBar } from './lib/nativeApp';
-import { TabBar } from './components/mobile/TabBar';
-import { SideDrawer } from './components/ui/SideDrawer';
+import { PhoneNavigation } from './components/mobile/PhoneNavigation';
 
 import { CommandPalette } from './components/palette/CommandPalette';
 import { AllDocsView } from './components/docs/AllDocsView';
@@ -38,7 +37,7 @@ const ProjectView = lazy(() => import('./components/project/ProjectView').then(m
 
 const CalendarPage = lazy(() => import('./components/calendar/CalendarPage').then(m => ({ default: m.CalendarPage })));
 
-const TasksView = lazy(() => import('./components/tasks/TasksView').then(m => ({ default: m.TasksView })));
+const TaskNavigation = lazy(() => import('./components/tasks/TaskNavigation').then(m => ({ default: m.TaskNavigation })));
 
 const DriveView = lazy(() => import('./components/drive/DriveView').then(m => ({ default: m.DriveView })));
 
@@ -135,7 +134,7 @@ export default function App() {
               : ws.view === 'workflows' ? <WorkflowsPage />
               : ws.view === 'docs' ? <AllDocsView />
               : ws.view === 'drive' ? <DriveView />
-              : ws.view === 'tasks' ? <TasksView />
+              : ws.view === 'tasks' || ws.view === 'projects' ? <TaskNavigation />
               : ws.view === 'calendar' ? <CalendarPage />
               : ws.view === 'project' ? <ProjectView />
               : ws.view === 'folder' ? <FolderView />
@@ -143,7 +142,7 @@ export default function App() {
               : <EditorArea />}
             </Suspense>
           </main>
-          {isMobile && <TabBar />}
+          {isMobile && <PhoneNavigation />}
         </div>
 
         {/* The panel's tabs are about the open document; only AI chat is not.
@@ -151,12 +150,6 @@ export default function App() {
             column stays away and comes back with the next document. */}
         {(ws.view === 'doc' || ws.rightPanel === 'ai') && <RightPanel />}
 
-        {/* mobile drawer */}
-        {isMobile && (
-          <SideDrawer open={ws.mobileDrawerOpen} onOpenChange={ws.setMobileDrawer} title="Navigation" side="left">
-            <Sidebar />
-          </SideDrawer>
-        )}
       </div>
 
       {/* Full-screen, so it sits outside the app shell rather than in it. */}

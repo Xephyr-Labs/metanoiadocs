@@ -59,3 +59,45 @@ test('mixed REST search results do not masquerade task hits as private pages and
   assert.equal(result.partial, true);
   assert.equal(result.sources.some(s => s.kind === 'comment' && s.id.endsWith('-4')), false);
 });
+
+test('shows verification for each page, keeping unknown and stale distinct', async () => {
+  const docs = [
+    { id: 'fresh', verified: true },
+    { id: 'stale', verification: { state: 'needs_review', reason: 'edited' } },
+    { id: 'unverified', verification: { state: 'unverified' } },
+    { id: 'unknown' },
+  ];
+  const result = await retrieveWorkspaceEvidence(async path => path.startsWith('/search') ? docs :
+    path.startsWith('/tasks?') ? { tasks: [] } : [{ id: 'c', body: 'unverified discussion' }], 'launch');
+  assert.deepEqual(result.sources.filter(s => s.kind === 'document').map(s => s.verification.state),
+    ['verified', 'needs_review', 'unverified', 'unknown']);
+  assert.equal(result.sources[1].verification.reason, 'edited');
+  assert.equal(result.sources.find(s => s.kind === 'comment').verification, undefined);
+  assert.equal(result.partial, false);
+  assert.match(WORKSPACE_EVIDENCE_POLICY, /corroborate/);
+});
+
+test('partial search preserves accessible evidence but flags malformed responses and omitted comments', async () => {
+  for (const [docs, comments] of [
+    [{ error: 'not available' }, []],
+    [[{ id: 'page' }], null],
+    [[{ id: 'page' }], Array.from({ length: 6 }, (_, id) => ({ id, body: 'reply' }))],
+  ]) {
+    const result = await retrieveWorkspaceEvidence(async path => path.startsWith('/search') ? docs :
+      path.startsWith('/tasks?') ? { tasks: [{ id: 't', title: 'Launch' }] } : comments, 'launch');
+    assert.equal(result.partial, true);
+    assert.ok(result.sources.some(s => s.id === 't'));
+  }
+});
+
+test('includes a verified seventh hit and cites current decisions without reading decision IDs as pages', async () => {
+  const docs = [...Array.from({length:6},(_,i)=>({id:String(i),verification:{state:'needs_review'}})),
+    {id:'seventh',verification:{state:'verified'},snippet:'new guidance'},
+    {id:'rule',kind:'decision',revision:2,projectId:'p',title:'Trial',snippet:'30 days'}];
+  const result = await retrieveWorkspaceEvidence(async path=>path.startsWith('/search') ? docs :
+    path.startsWith('/tasks?') ? {tasks:[]} : [],'Trial');
+  assert.equal(result.partial,true);
+  assert.equal(result.sources[0].url,'/db/p?decisions=1');
+  assert.equal(result.sources[1].id,'seventh');
+  assert.equal(result.sources[1].verification.state,'verified');
+});

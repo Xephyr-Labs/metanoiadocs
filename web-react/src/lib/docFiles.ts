@@ -59,7 +59,7 @@ export interface ImportSource {
 
 export const IMPORT_SOURCES: ImportSource[] = [
   { id: 'files', label: 'Documents', how: 'Markdown, Word, PDF or text files — pick as many as you like.', accept: IMPORT_ACCEPT },
-  { id: 'notion', label: 'Notion', how: 'Export as Markdown & CSV with subpages. Choose the content zip. Creates team pages and projects with text columns. Views and formulas are not restored.', accept: '.zip,application/zip' },
+  { id: 'notion', label: 'Notion', how: 'Export as Markdown & CSV with subpages. Review the zip privately before sharing. Choose it again to undo.', accept: '.zip,application/zip' },
   { id: 'confluence', label: 'Confluence space', how: 'In the space: Space tools → Content tools → Export → HTML, then pick the .zip.', accept: '.zip,application/zip' },
   { id: 'obsidian', label: 'Obsidian vault', how: 'Zip the vault folder (links, embeds and attachments come across; .obsidian is skipped).', accept: '.zip,application/zip' },
   { id: 'markdown', label: 'Markdown folder (Slab, wikis)', how: 'Slab: Settings → Export. Any folder of .md files with relative links works — zip it.', accept: '.zip,application/zip' },

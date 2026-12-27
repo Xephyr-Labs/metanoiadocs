@@ -1,11 +1,4 @@
-// Phone navigation, at the bottom where the thumb is.
-//
-// On a phone every destination used to sit behind the drawer button in the
-// top-left corner — the one spot a thumb can't reach — so going from a page to
-// Tasks to the Inbox was open drawer, find row, tap, three times over. The four
-// places people actually move between get a tab each; everything else (folders,
-// projects, templates, trash) stays in the drawer, which the last tab opens.
-import { CheckSquare, FileText, Home, Inbox, Menu as MenuIcon } from 'lucide-react';
+import { CheckSquare, FileText, Home, Inbox, Ellipsis, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { useWorkspace } from '../../store/workspace';
@@ -43,7 +36,7 @@ function Tab({ icon, label, active, badge, onClick }: {
   );
 }
 
-export function TabBar() {
+export function TabBar({ onCreate }: { onCreate: () => void }) {
   const ws = useWorkspace();
   return (
     <nav
@@ -51,10 +44,14 @@ export function TabBar() {
       className="mn-tabbar flex shrink-0 bg-canvas pb-[env(safe-area-inset-bottom)] shadow-[inset_0_1px_0_var(--line)]"
     >
       <Tab icon={<Home size={22} />} label="Home" active={ws.view === 'home'} onClick={ws.openHome} />
-      <Tab icon={<FileText size={22} />} label="Docs" active={ws.view === 'docs' || ws.view === 'doc' || ws.view === 'folder'} onClick={ws.openAllDocs} />
-      <Tab icon={<CheckSquare size={22} />} label="Tasks" active={ws.view === 'tasks' || ws.view === 'project'} onClick={ws.openTasks} />
+      <Tab icon={<FileText size={22} />} label="Docs" active={ws.view === 'docs' || ws.view === 'doc' || ws.view === 'folder' || ws.view === 'drive'} onClick={ws.openAllDocs} />
+      <Tab icon={<CheckSquare size={22} />} label="Tasks" active={ws.view === 'tasks' || ws.view === 'project' || ws.view === 'projects'} onClick={ws.openTasks} />
+      <button type="button" onClick={onCreate} className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium leading-none text-accent-strong">
+        <span className="rounded-xl bg-accent-fill px-3 py-1 text-white active:scale-95"><Plus size={22} /></span>
+        Create
+      </button>
       <Tab icon={<Inbox size={22} />} label="Inbox" badge={ws.unreadCount} active={ws.inboxOpen} onClick={() => ws.setInboxOpen(true)} />
-      <Tab icon={<MenuIcon size={22} />} label="Menu" active={ws.mobileDrawerOpen} onClick={() => ws.setMobileDrawer(true)} />
+      <Tab icon={<Ellipsis size={22} />} label="More" active={ws.mobileDrawerOpen || ['calendar', 'workflows', 'space'].includes(ws.view)} onClick={() => ws.setMobileDrawer(true)} />
     </nav>
   );
 }

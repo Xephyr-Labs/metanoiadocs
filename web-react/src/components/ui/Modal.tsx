@@ -31,6 +31,9 @@ interface Props {
   width?: number;
   /** Rise from the bottom edge on phones (task detail). */
   sheet?: boolean;
+  /** A primary mobile destination with its own navigation header. */
+  mobilePage?: boolean;
+  onPageBack?: () => void;
   /** Extra classes on the panel — max-height, flex direction, responsive shape. */
   className?: string;
   onKeyDown?: KeyboardEventHandler<HTMLDivElement>;
@@ -49,14 +52,15 @@ export function Modal({
   placement = 'center',
   width = 460,
   sheet,
+  mobilePage,
+  onPageBack,
   className,
   onKeyDown,
   children,
   focusPanel,
 }: Props) {
-  // On a phone every dialog is a sheet: a centered card with 4% gutters reads
-  // as a web page's popup, a sheet from the bottom edge reads as the app.
   const phone = useMediaQuery('(max-width: 767px)');
+  const page = phone && mobilePage;
   const asSheet = sheet || phone;
   const drag = useDragControls();
   return (
@@ -75,6 +79,7 @@ export function Modal({
               asChild
               aria-describedby={undefined}
               onKeyDown={onKeyDown}
+              onEscapeKeyDown={phone && onPageBack ? e => { e.preventDefault(); onPageBack(); } : undefined}
               onOpenAutoFocus={(e) => {
                 const root = e.currentTarget as HTMLElement | null;
                 // Radix focuses the first control. When that is the header's
@@ -96,11 +101,11 @@ export function Modal({
                 )}
               >
                 <motion.div
-                  {...(phone ? SHEET_MOTION : panelMotion(placement))}
+                  {...(page ? { initial: { x: '10%', opacity: 0 }, animate: { x: 0, opacity: 1 }, exit: { x: '10%', opacity: 0 } } : phone ? SHEET_MOTION : panelMotion(placement))}
                   transition={{ duration: phone ? 0.18 : 0.16, ease: EASE }}
                   // Pulled down by its handle only: dragging the whole panel
                   // would swallow the scroll of the list inside it.
-                  drag={phone ? 'y' : false}
+                  drag={phone && !page ? 'y' : false}
                   dragControls={drag}
                   dragListener={false}
                   dragConstraints={{ top: 0, bottom: 0 }}
@@ -116,9 +121,10 @@ export function Modal({
                     // After the call site's classes: a desktop width or height
                     // must not turn the phone sheet back into a floating card.
                     phone && 'w-full max-w-none rounded-b-none border-x-0 border-b-0',
+                    page && 'h-dvh max-h-none rounded-none border-0 pt-[env(safe-area-inset-top)] shadow-none',
                   )}
                 >
-                  {phone && (
+                  {phone && !page && (
                     <div
                       onPointerDown={(e) => drag.start(e)}
                       className="flex h-6 shrink-0 cursor-grab touch-none items-center justify-center"

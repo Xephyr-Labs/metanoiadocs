@@ -17,7 +17,7 @@ import { Gantt } from '../project/Gantt';
 import { TagFilter } from '../project/TagFilter';
 import { KindIcon } from '../project/TaskBadges';
 import { KindsProvider } from '../project/kinds';
-import { Pager, usePaged } from '../ui/Pager';
+import { PAGE_SIZE, Pager, usePaged } from '../ui/Pager';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { groupOf, groupsFor } from '../../lib/grouping';
 import { defaultCardProps } from '../../lib/builtinProps';
@@ -208,7 +208,7 @@ export function TasksView() {
   // The list only: one long list scrolled for ever, and past its end on a
   // trackpad or phone into the browser's own back gesture. The board and the
   // timeline lay tasks out in columns and dates, where a page cut means nothing.
-  const paged = usePaged(visible, `${JSON.stringify(filters)}|${scope}|${spaces}`);
+  const paged = usePaged(visible, `${JSON.stringify(filters)}|${scope}|${spaces}`, PAGE_SIZE, true);
   // The board's columns are the status field the filter bar already describes,
   // so the two never disagree about what the statuses are or what they are
   // called. Status is built-in, which is why a board over several projects can
@@ -232,7 +232,7 @@ export function TasksView() {
         {/* The same column the list keeps, so the chips sit over the rows they
             narrow rather than drifting apart on a wide screen. */}
         <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 className="order-1 flex items-center gap-2 text-sm font-semibold text-ink">
+          <h1 className="order-1 flex items-center gap-2 text-sm font-semibold text-ink max-md:sr-only">
             <CheckSquare size={16} className="text-faint" />
             Tasks
             {data && (
@@ -286,7 +286,7 @@ export function TasksView() {
         </div>
       </header>
 
-      <div ref={scroller} className={cn('min-h-0 flex-1 overscroll-contain', shape === 'list' ? 'scrollarea overflow-y-auto px-4' : 'flex flex-col overflow-hidden p-3')}>
+      <div data-view-scroll ref={scroller} className={cn('min-h-0 flex-1 overscroll-contain', shape === 'list' ? 'scrollarea overflow-y-auto px-4' : 'flex flex-col overflow-hidden p-3')}>
         <div className={cn(shape === 'list' ? 'mx-auto w-full max-w-[1440px]' : 'flex min-h-0 flex-1 flex-col')}>
         {error && <p className="py-3 text-sm text-danger-strong">{error}</p>}
         {!data ? (

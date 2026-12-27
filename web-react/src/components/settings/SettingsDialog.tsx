@@ -1,5 +1,6 @@
 import {
   Bot,
+  ChevronRight,
   Copy,
   HardDrive,
   Info,
@@ -25,7 +26,7 @@ import {
   Loader2,
   Wand2,
 } from 'lucide-react';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ActorMark } from '../ui/ActorMark';
 import { workspaces } from '../../data/mock';
 import { useWorkspace } from '../../store/workspace';
@@ -52,6 +53,8 @@ import { field } from '../ui/styles';
 import { IconButton } from '../ui/IconButton';
 import { LogoMark } from '../brand/Logo';
 import { Menu } from '../ui/Menu';
+import { PageHeader } from '../mobile/PageHeader';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { Modal } from '../ui/Modal';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { Switch } from '../ui/Switch';
@@ -120,7 +123,7 @@ function Row({ title, desc, control }: { title: string; desc?: string; control: 
   // than an unnamed switch.
   const titleId = useId();
   return (
-    <div role="group" aria-labelledby={titleId} className="flex flex-col gap-2 py-3.5 min-[600px]:flex-row min-[600px]:items-center min-[600px]:justify-between min-[600px]:gap-6">
+    <div role="group" aria-labelledby={titleId} className="mn-settings-row flex flex-col gap-2 py-3.5 min-[600px]:flex-row min-[600px]:items-center min-[600px]:justify-between min-[600px]:gap-6">
       <div className="min-w-0">
         <p id={titleId} className="text-sm font-medium text-ink">{title}</p>
         {desc && <p className="mt-0.5 text-xs leading-snug text-muted">{desc}</p>}
@@ -1671,13 +1674,20 @@ export function SettingsDialog() {
   const ws = useWorkspace();
   const { user } = useAuth();
   const [section, setSection] = useState<SectionId>('account');
+  const phone = useMediaQuery('(max-width: 767px)');
+  const [detail, setDetail] = useState(false);
+  const lastButton = useRef<HTMLButtonElement | null>(null);
+  const back = () => {
+    setDetail(false);
+    requestAnimationFrame(() => lastButton.current?.focus({ preventScroll: true }));
+  };
   const isAdmin = user?.role === 'admin';
   // "Calendar" (your own) only exists once an admin has switched the connector on.
   const [calAvailable, setCalAvailable] = useState(false);
   useEffect(() => {
-    if (!ws.settingsOpen) return;
+    if (!ws.settingsOpen) { setDetail(false); lastButton.current = null; return; }
     const want = takeSettingsSection();
-    if (want && want in BODIES) setSection(want as SectionId);
+    if (want && want in BODIES) { setSection(want as SectionId); setDetail(true); }
     let alive = true;
     calendarApi.status().then((s) => { if (alive) setCalAvailable(s.available); }).catch(() => {});
     return () => { alive = false; };
@@ -1694,50 +1704,81 @@ export function SettingsDialog() {
       open={ws.settingsOpen}
       onOpenChange={ws.setSettingsOpen}
       title="Settings"
+      mobilePage
+      focusPanel={phone}
+      onPageBack={detail ? back : undefined}
       bare
       width={900}
       className="h-[92vh] md:h-[min(640px,88vh)] md:flex-row"
     >
-      {/* section rail — vertical on desktop, a horizontal scroll strip on mobile */}
-      <nav className="flex shrink-0 gap-2 overflow-x-auto border-b border-line bg-surface-2 p-2 md:w-[212px] md:flex-col md:gap-4 md:overflow-x-visible md:overflow-y-auto md:border-b-0 md:border-r md:p-3">
-        <div className="hidden items-center gap-2 px-2 pt-1 md:flex">
-          <LogoMark size={20} />
-          <span className="text-sm font-semibold text-ink">{workspaces[0].name}</span>
-        </div>
-        {nav.map((g) => (
-          <div key={g.group} className="flex shrink-0 items-center gap-1 md:block">
-            <p className="hidden px-2 pb-1 text-2xs font-semibold uppercase tracking-wide text-faint md:block">{g.group}</p>
-            <div className="flex gap-1 md:block md:space-y-0.5">
-              {g.items.map((it) => (
-                <button
-                  key={it.id}
-                  type="button"
-                  onClick={() => setSection(it.id)}
-                  className={cn(
-                    'flex h-8 coarse:h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 text-sm transition-colors duration-120 md:w-full md:px-2',
-                    current === it.id ? 'bg-selected font-medium text-ink' : 'text-muted hover:bg-hover',
-                  )}
-                >
-                  <it.icon size={16} className="shrink-0 opacity-80" />
-                  {it.label}
-                </button>
-              ))}
-            </div>
+      {phone ? <>
+        <PageHeader title="Settings" onClose={() => ws.setSettingsOpen(false)} onBack={detail ? back : undefined} />
+        <nav aria-label="Settings sections" hidden={detail}
+          className="scrollarea min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-2 px-4 pb-6 pt-1">
+          {nav.map(group => (
+            <section key={group.group} className="mt-5">
+              <h2 className="mb-2 px-1 text-xs font-semibold text-muted">{group.group}</h2>
+              <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-canvas">
+                {group.items.map(item => (
+                  <button key={item.id} type="button" aria-label={item.label}
+                    className="flex min-h-[52px] w-full items-center gap-3 px-4 py-2.5 text-left text-base text-ink active:bg-hover"
+                    onClick={event => { lastButton.current = event.currentTarget; setSection(item.id); setDetail(true); }}>
+                    {item.id === 'account' ? <>
+                      <Avatar name={user?.name || user?.username || 'You'} size={40} />
+                      <span className="min-w-0 flex-1 py-1">
+                        <span className="block truncate font-semibold">{user?.name || user?.username}</span>
+                        <span className="block truncate text-sm text-muted">My account</span>
+                      </span>
+                    </> : <>
+                      <item.icon size={19} strokeWidth={1.7} className="shrink-0 text-muted" />
+                      <span className="flex-1">{item.label}</span>
+                    </>}
+                    <ChevronRight size={17} className="shrink-0 text-faint" />
+                  </button>
+                ))}
+              </div>
+            </section>
+          ))}
+        </nav>
+      </> : (
+        <nav className="flex shrink-0 gap-2 overflow-x-auto border-b border-line bg-surface-2 p-2 md:w-[212px] md:flex-col md:gap-4 md:overflow-x-visible md:overflow-y-auto md:border-b-0 md:border-r md:p-3">
+          <div className="hidden items-center gap-2 px-2 pt-1 md:flex">
+            <LogoMark size={20} />
+            <span className="text-sm font-semibold text-ink">{workspaces[0].name}</span>
           </div>
-        ))}
-      </nav>
-
-      {/* content */}
-      <div className="relative min-w-0 flex-1">
-        <div className="absolute right-4 top-4 z-10">
+          {nav.map((g) => (
+            <div key={g.group} className="flex shrink-0 items-center gap-1 md:block">
+              <p className="hidden px-2 pb-1 text-2xs font-semibold uppercase tracking-wide text-faint md:block">{g.group}</p>
+              <div className="flex gap-1 md:block md:space-y-0.5">
+                {g.items.map((it) => (
+                  <button
+                    key={it.id}
+                    type="button"
+                    onClick={() => setSection(it.id)}
+                    className={cn(
+                      'flex h-8 coarse:h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 text-sm transition-colors duration-120 md:w-full md:px-2',
+                      current === it.id ? 'bg-selected font-medium text-ink' : 'text-muted hover:bg-hover',
+                    )}
+                  >
+                    <it.icon size={16} className="shrink-0 opacity-80" />
+                    {it.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </nav>
+      )}
+      {(!phone || detail) && <div className="relative min-h-0 min-w-0 flex-1">
+        {!phone && <div className="absolute right-4 top-4 z-10">
           <IconButton icon={<X size={16} />} label="Close settings" onClick={() => ws.setSettingsOpen(false)} />
-        </div>
-        <div className="scrollarea h-full overflow-y-auto px-5 py-6 md:px-8 md:py-7">
+        </div>}
+        <div className="scrollarea h-full overflow-y-auto overscroll-contain px-5 py-5 [overflow-wrap:anywhere] md:px-8 md:py-7">
           <div className="mx-auto max-w-[520px]">
             <Body />
           </div>
         </div>
-      </div>
+      </div>}
     </Modal>
   );
 }

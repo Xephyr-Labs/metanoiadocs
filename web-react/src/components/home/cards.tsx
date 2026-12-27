@@ -54,8 +54,8 @@ export function DocCard({ doc, onOpen }: {
         <span className="shrink-0 text-base leading-5">{doc.icon || '📄'}</span>
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-sm font-medium leading-5 text-ink">{doc.title || 'Untitled'}</span>
-          {excerpt && <span className="mt-1 line-clamp-2 break-words text-xs leading-5 text-muted">{excerpt}</span>}
-          <span className="mt-2 block truncate text-2xs text-faint">
+          {excerpt && <span className="mt-1 line-clamp-2 max-md:hidden break-words text-xs leading-5 text-muted">{excerpt}</span>}
+          <span className="mt-2 max-md:mt-0.5 block truncate text-2xs text-faint">
             {doc.updated_by_name ? `${doc.updated_by_name} · ` : ''}{relativeTime(doc.updated_at)}
           </span>
         </span>

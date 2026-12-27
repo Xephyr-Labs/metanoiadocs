@@ -65,7 +65,7 @@ await (await picker).setFiles({ name: 'Research.zip', mimeType: 'application/zip
   { name: 'Interviews/Onboarding.md', data: 'Discuss the first week.' },
   { name: 'Interviews/First impressions.md', data: 'Review the new home page.' },
 ]) });
-await page.getByRole('button', { name: 'Confirm import' }).waitFor();
+await page.getByRole('button', { name: 'Share with team' }).waitFor();
 await settle(page, 300);
 await shot(page, 'notion-preview');
 await page.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -155,7 +155,7 @@ await shot(mobilePage, 'mobile-doc');
 await mobilePage.goto(BASE + '/');
 await settle(mobilePage);
 await shot(mobilePage, 'mobile-home');
-await mobilePage.getByRole('button', { name: 'Menu', exact: true }).tap();
+await mobilePage.getByRole('button', { name: 'More', exact: true }).tap();
 await captureWorkflows(mobilePage, 'mobile-workflows');
 await mobile.close();
 

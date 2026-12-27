@@ -157,7 +157,7 @@ export function SpaceSection({ space, collapsed, onToggle }: {
                   </button>
                 }
               >
-                Pages
+                Folders &amp; pages
               </SectionLabel>
               {tree.folderRootIds.length || tree.unfiledIds.length ? (
                 <FolderTree roots={tree.folderRootIds} unfiled={tree.unfiledIds} />

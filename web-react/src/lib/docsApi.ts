@@ -498,18 +498,40 @@ export const docsApi = {
    * Markdown — as folders and pages. The reply's `warnings` are the summary
    * (pages, folders, attachments, unresolved links, unknown macros).
    */
-  previewNotion: (file: File): Promise<{
-    summary: { pages: number; attachments: number; unresolvedLinks: number };
+  previewNotion: (file: File, folderId: string | null, spaceId?: string): Promise<{
+    summary: { pages: number; attachments: number; unresolvedLinks: number; unresolved: string[] };
+    root: string;
+    duplicate: boolean;
+    undoId: string | null;
+    review: string | null;
     attachments: string[];
+    pages: string[];
+    unused: string[];
+    replacedViews: string[];
     tables: { name: string; titleColumn: string; columns: string[]; rows: number; linked: number }[];
-  }> => req('/docs/import-archive?kind=notion&preview=1', {
-    method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' },
-  }),
-  importArchive: (file: File, kind: string, folderId: string | null, spaceId?: string): Promise<{ id: string; folderId: string; warnings: string[] }> => {
+  }> => {
+    const q = new URLSearchParams({ kind: 'notion', preview: '1' });
+    if (folderId) q.set('folderId', folderId);
+    if (spaceId) q.set('spaceId', spaceId);
+    return req(`/docs/import-archive?${q}`, {
+      method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream', 'X-Notion-Name': encodeURIComponent(file.name) },
+    });
+  },
+  undoNotion: (id: string): Promise<{ undone: true }> =>
+    req(`/notion-imports/${encodeURIComponent(id)}/undo`, { method: 'POST' }),
+  importArchive: (file: File, kind: string, folderId: string | null, spaceId?: string, review?: string): Promise<{ id: string; importId?: string; folderId: string; warnings: string[] }> => {
     const q = new URLSearchParams({ name: file.name, kind });
     if (folderId) q.set('folderId', folderId);
     if (spaceId) q.set('spaceId', spaceId);
-    return req(`/docs/import-archive?${q}`, { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } });
+    const headers: Record<string, string> = { 'Content-Type': 'application/octet-stream' };
+    if (kind === 'notion') {
+      if (!review) throw new Error('Review this Notion export before sharing it.');
+      q.delete('name');
+      headers['X-Notion-Name'] = encodeURIComponent(file.name);
+      q.set('share', 'team');
+      headers['X-Notion-Review'] = review;
+    }
+    return req(`/docs/import-archive?${q}`, { method: 'POST', body: file, headers });
   },
   /** `content` is markdown, built into real blocks server-side (used by import). */
   create: (body: { title?: string; icon?: string; folderId?: string | null; content?: string; kind?: 'doc' | 'design'; spaceId?: string }): Promise<DocRow> =>

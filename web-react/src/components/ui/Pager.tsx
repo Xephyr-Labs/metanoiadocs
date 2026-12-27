@@ -9,9 +9,18 @@ export const PAGE_SIZE = 50;
  * changes (a new filter, sort or folder) the view goes back to page one, since
  * staying on page 7 of the old list would open on an empty screen.
  */
-export function usePaged<T>(items: T[], resetOn: unknown, size = PAGE_SIZE) {
-  const [page, setPage] = useState(0);
-  useEffect(() => setPage(0), [resetOn]);
+export function usePaged<T>(items: T[], resetOn: unknown, size = PAGE_SIZE, remember = false) {
+  // Associate the page with this history entry and these filters. The
+  // tag picker is a separate dialog and must not change the list behind it.
+  const key = JSON.stringify(resetOn);
+  const saved = remember ? history.state?.listPage : null;
+  const start = saved?.key === key && Number.isInteger(saved?.page) ? saved.page as number : 0;
+  const [page, setPage] = useState(start);
+  useEffect(() => setPage(start), [key, start]);
+  const select = (value: number) => {
+    if (remember) history.replaceState({ ...history.state, listPage: { key, page: value } }, '');
+    setPage(value);
+  };
   const pages = Math.max(1, Math.ceil(items.length / size));
   // Deleting the last page's only row must not strand the view past the end.
   const current = Math.min(page, pages - 1);
@@ -21,7 +30,7 @@ export function usePaged<T>(items: T[], resetOn: unknown, size = PAGE_SIZE) {
     pages,
     total: items.length,
     size,
-    setPage,
+    setPage: select,
   };
 }
 

@@ -44,7 +44,7 @@ import { relativeTime } from '../../lib/time';
 import { useWorkspace } from '../../store/workspace';
 import { cn } from '../../lib/cn';
 import { MOD_LABEL } from '../../lib/hotkeys';
-import { deadDocLink } from '../../lib/route';
+import { deadDocLink, showDoc, showFolder, showSection } from '../../lib/route';
 import { spaceOf } from '../../lib/spaceTree';
 import { useOpenCommentCount } from '../../editor/comments';
 import { downloadDocx, downloadMarkdown, pickImportFiles, printDoc } from '../../lib/docFiles';
@@ -194,7 +194,7 @@ export function TopBar() {
     ? ws.spaces.find((s) => s.id === (ws.view === 'space' ? spaceId : spaceOf(spaceId, ws.spaces)))
     : undefined;
   const isMobile = useMediaQuery('(max-width: 767px)');
-  const topLevel = ws.view === 'home' || ws.view === 'docs' || ws.view === 'tasks';
+  const topLevel = ws.view === 'home' || ws.view === 'docs' || ws.view === 'tasks' || ws.view === 'projects';
   const currentSpace = useCurrentSpace();
   const compact = useMediaQuery('(max-width: 1023px)');
   const moveTo = useMoveToFolder(page?.id);
@@ -223,21 +223,23 @@ export function TopBar() {
   // line without touching the box.
   return (
     <header className="mn-topbar sticky top-0 z-30 flex h-11 shrink-0 items-center gap-1 bg-canvas px-2.5 shadow-[inset_0_-1px_0_var(--line)]">
-      {/* On a phone the tab bar is the way around, so the corner holds Back:
-          up one level — a sub-page to its parent, a filed page to its folder,
-          any other page or folder to Docs, a board to Tasks. Up rather than history.back(), which on a page opened
-          from a link would leave the app. */}
-      {isMobile && !topLevel && ws.view !== 'calendar' && (
+      {/* Prefer the actual previous view. Cold links have no workspace history. */}
+      {isMobile && !topLevel && (
         <IconButton
           icon={<ChevronLeft size={22} />}
           label="Back"
           className="h-10 w-10"
           onClick={() => {
+            if (history.state?.workspaceBack) { history.back(); return; }
             const parent = pagePath.at(-2);
-            if (parent) ws.select(parent.id);
-            else if (pageFolders.length) ws.openFolder(pageFolders.at(-1)!.id);
-            else if (ws.view === 'project') ws.openTasks();
-            else ws.openAllDocs();
+            const folderId = pageFolders.at(-1)?.id;
+            // Replace a cold link so the next Back cannot descend into it again.
+            if (parent) showDoc(parent.id, { replace: true });
+            else if (folderId) showFolder(folderId, { replace: true });
+            else if (ws.view === 'project') showSection('tasks', true);
+            else if (['calendar', 'workflows', 'space'].includes(ws.view)) showSection('home', true);
+            else showSection('docs', true);
+            window.dispatchEvent(new PopStateEvent('popstate'));
           }}
         />
       )}
@@ -330,6 +332,8 @@ export function TopBar() {
           <Crumb icon={<FolderOpen size={14} className="text-faint" />} current>
             {folder.name}
           </Crumb>
+        ) : ws.view === 'projects' ? (
+          <Crumb current>Projects</Crumb>
         ) : ws.view === 'tasks' ? (
           <Crumb current>Tasks</Crumb>
         ) : ws.view === 'docs' ? (
@@ -380,11 +384,11 @@ export function TopBar() {
           // actions; the search collapses to its icon so the path keeps its words.
           // A page's bar carries its own actions too, and the pill squeezed the
           // folder crumb to "M…" at 1440; ⌘K still opens it.
-          ws.rightPanel || page ? 'w-7 justify-center px-0' : 'w-7 justify-center px-0 sm:w-[188px] sm:justify-start sm:px-2',
+          isMobile && topLevel ? 'h-10 px-3 text-sm' : ws.rightPanel || page ? 'w-7 justify-center px-0' : 'w-7 justify-center px-0 sm:w-[188px] sm:justify-start sm:px-2',
         )}
       >
         <Search size={14} className="shrink-0 text-faint" />
-        <span className={cn('flex-1 text-left', ws.rightPanel || page ? 'hidden' : 'hidden sm:inline')}>Search</span>
+        <span className={cn('flex-1 text-left', isMobile && topLevel ? 'inline' : ws.rightPanel || page ? 'hidden' : 'hidden sm:inline')}>Search</span>
         <kbd className={cn('shrink-0 font-sans text-3xs tracking-wide text-faint', ws.rightPanel || page ? 'hidden' : 'hidden sm:inline')}>{MOD_LABEL === '⌘' ? '⌘K' : 'Ctrl K'}</kbd>
       </button>
 
@@ -577,7 +581,7 @@ export function TopBar() {
               ...(moveSpace ? [{ ...moveSpace, separatorBefore: !moveTo }] : []),
               { icon: Trash2, label: 'Move to Trash', danger: true, separatorBefore: true, onSelect: () => ws.deletePage(page.id) },
             ]}
-            trigger={<span><IconButton icon={<MoreHorizontal size={16} />} label="More" /></span>}
+            trigger={<span><IconButton icon={<MoreHorizontal size={16} />} label={isMobile ? "Page actions" : "More"} /></span>}
           />
           <MakeTasksDialog docId={page.id} open={makeTasksOpen} onOpenChange={setMakeTasksOpen} />
           <SuggestTasksDialog docId={page.id} open={suggestOpen} onOpenChange={setSuggestOpen} />

@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react';
 import { Bot, Loader2, Play, Zap } from 'lucide-react';
 import { cn } from '../../lib/cn';
-import { relativeTime } from '../../lib/time';
+import { fullTime, relativeTime } from '../../lib/time';
 import { toast } from '../../lib/toast';
 import {
   tasksApi,
@@ -32,7 +32,44 @@ const STATUS_TEXT: Record<RunStatus, string> = {
   cancelled: 'cancelled',
 };
 
-function RunRow({ run, onCancel }: { run: AgentRunRow; onCancel: () => void }) {
+export function RunDelivery({ run }: { run: AgentRunRow }) {
+  if (!run.delivery) return null;
+  const { decisions, page } = run.delivery;
+  const verification = page?.verification;
+  return (
+    <div className="mt-1 pl-[14px] text-2xs leading-4 text-muted [overflow-wrap:anywhere]">
+      {run.stale && (
+        <p className="font-medium text-danger-strong">
+          Project decisions changed. Review this work before using it or run the task again.
+        </p>
+      )}
+      {verification && verification.state !== 'verified' && (
+        <p className="text-danger-strong">
+          {verification.state === 'unverified' ? 'Page was unverified.' :
+            verification.reason === 'expired' ? 'Page verification had expired.' : 'Page had changed since verification.'}
+        </p>
+      )}
+      <details>
+        <summary className="cursor-pointer hover:text-ink">
+          Sent to runner · {decisions.length} {decisions.length === 1 ? 'decision' : 'decisions'}
+        </summary>
+        <p>{fullTime(run.started_at)} · {page ? (
+          <a className="underline" href={`/d/${encodeURIComponent(page.id)}`}>
+            {verification?.state === 'verified' ? 'Verified page' : 'Task page'}
+          </a>
+        ) : 'No visible page in this record'}</p>
+        {decisions.map(rule => (
+          <div className="mt-1 border-l border-line pl-2" key={rule.id}>
+            <p className="text-ink">Revision {rule.revision} · {rule.current}</p>
+            {rule.rationale && <p>{rule.rationale}</p>}
+          </div>
+        ))}
+      </details>
+    </div>
+  );
+}
+
+export function RunRow({ run, onCancel }: { run: AgentRunRow; onCancel: () => void }) {
   const open = run.status === 'queued' || run.status === 'running';
   return (
     <li className="rounded-md px-1.5 py-1.5 text-xs hover:bg-hover">
@@ -52,7 +89,7 @@ function RunRow({ run, onCancel }: { run: AgentRunRow; onCancel: () => void }) {
           <span className="text-faint"> · {STATUS_TEXT[run.status]}</span>
         </span>
         <span className="shrink-0 text-faint">{relativeTime(run.finished_at ?? run.created_at)}</span>
-        {open && (
+        {open && run.canCancel && (
           <button
             type="button"
             onClick={onCancel}
@@ -62,6 +99,13 @@ function RunRow({ run, onCancel }: { run: AgentRunRow; onCancel: () => void }) {
           </button>
         )}
       </div>
+      <RunDelivery run={run} />
+      {run.status === 'done' && run.result && (
+        <details className="mt-1 pl-[14px] text-2xs leading-4">
+          <summary className="cursor-pointer text-muted hover:text-ink">View reply</summary>
+          <p className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere]">{run.result}</p>
+        </details>
+      )}
       {run.status === 'failed' && run.error && (
         <p className="mt-1 pl-[14px] text-2xs leading-4 text-danger-strong">{run.error.slice(0, 300)}</p>
       )}
@@ -85,11 +129,12 @@ export function TaskAgents({ taskId, projectId, onChanged }: {
 }) {
   const [agents, setAgents] = useState<AgentRow[]>([]);
   const [actions, setActions] = useState<AutomationRow[]>([]);
-  const [runs, setRuns] = useState<AgentRunRow[]>([]);
+  const [history, setHistory] = useState<AgentRunRow[]>([]);
+  const runs = history.filter(row => row.task_id === taskId);
   const [pick, setPick] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const loadRuns = () => tasksApi.taskRuns(taskId).then(setRuns).catch(() => {});
+  const loadRuns = () => tasksApi.taskRuns(taskId).then(setHistory).catch(() => setHistory([]));
 
   useEffect(() => {
     tasksApi.agents().then(setAgents).catch(() => setAgents([]));
@@ -101,7 +146,13 @@ export function TaskAgents({ taskId, projectId, onChanged }: {
       .catch(() => setActions([]));
   }, [projectId]);
 
-  useEffect(() => { loadRuns(); }, [taskId]);
+  useEffect(() => {
+    setHistory([]);
+    loadRuns();
+    // Recheck decisions and access after returning to an already open task.
+    window.addEventListener('focus', loadRuns);
+    return () => window.removeEventListener('focus', loadRuns);
+  }, [taskId]);
 
   // Poll only while there is something to hear about. A run is finished by a
   // machine somewhere else, so nothing else tells this panel it changed.
@@ -180,7 +231,7 @@ export function TaskAgents({ taskId, projectId, onChanged }: {
             <RunRow
               key={r.id}
               run={r}
-              onCancel={async () => { await tasksApi.cancelRun(r.id).catch(() => {}); loadRuns(); }}
+              onCancel={async () => { await tasksApi.cancelRun(r.id).catch(() => toast('Could not cancel this run')); loadRuns(); }}
             />
           ))}
         </ul>
@@ -190,8 +241,8 @@ export function TaskAgents({ taskId, projectId, onChanged }: {
           accounts would otherwise be told how agents reply. */}
       {agents.length > 0 && (
         <p className="mt-1.5 text-2xs leading-4 text-faint">
-          An agent's reply lands as a comment on this page. Assigning a task to an agent
-          account queues a run too — this is for handing one over without assigning it.
+          Assigning an agent also queues a run. Replies appear on pages the agent can access.
+          The record shows what the server sent. Check the reply to see which rules the agent followed.
         </p>
       )}
     </section>

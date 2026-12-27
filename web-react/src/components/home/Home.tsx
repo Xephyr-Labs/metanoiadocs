@@ -13,6 +13,7 @@ import { inCurrentSpace } from '../../lib/spaceTree';
 import { Card, DocCard, TaskBucket } from './cards';
 import { AgentActivity } from './AgentActivity';
 import { WorkflowStarter } from './WorkflowStarter';
+import { Briefing } from './Briefing';
 import { NeedsYou } from './NeedsYou';
 import { TodaysMeetings } from './TodaysMeetings';
 import { pageFrame } from '../ui/styles';
@@ -103,9 +104,9 @@ export function Home() {
   };
 
   return (
-    <div className="scrollarea h-full overflow-y-auto bg-canvas">
+    <div data-view-scroll className="scrollarea h-full overflow-y-auto bg-canvas">
       <div className={pageFrame + " mn-home"}>
-        <header className="mb-6 flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+        <header className="mb-6 flex items-start justify-between gap-3 sm:items-end sm:gap-4">
           <div>
             <h1 className="font-display text-2xl font-semibold leading-7 tracking-[-0.03em] text-ink md:text-4xl md:leading-9">
               {greeting(new Date().getHours())}, {(auth.user?.name || auth.user?.username || 'there').split(' ')[0]}
@@ -114,19 +115,19 @@ export function Home() {
               {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
             </p>
           </div>
-          <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div className="flex items-center gap-2">
             <IconButton icon={<RefreshCw size={16} />} label="Refresh" onClick={reload} />
             {/* Beside New page, because the two are the same decision: start a
                 page empty, or start it from a file you already have. Secondary,
                 because starting empty is the common one. */}
             <Button
-              className="flex-1 sm:flex-none"
+              className="max-md:hidden"
               leftIcon={<Upload size={16} />}
               onClick={() => { pickImportFiles().then((f) => { if (f.length) ws.importFiles(f, null); }); }}
             >
               Import
             </Button>
-            <Button className="flex-1 sm:flex-none" variant="primary" leftIcon={<Plus size={16} />} onClick={() => ws.createPage(null)}>
+            <Button className="max-md:hidden" variant="primary" leftIcon={<Plus size={16} />} onClick={() => ws.createPage(null)}>
               New page
             </Button>
           </div>
@@ -137,11 +138,7 @@ export function Home() {
         )}
 
         {needs && <NeedsYou needs={needs} onChanged={reload} />}
-
-        <AgentActivity key={spaceId} needs={needs} />
         <TodaysMeetings />
-        <WorkflowStarter />
-
 
         {!data ? (
           <div className="space-y-4">
@@ -151,27 +148,6 @@ export function Home() {
           </div>
         ) : (
           <>
-            {!!data.reviewPages?.length && (
-              <section className="mb-8" aria-label="Pages to review">
-                <div className="mb-3 flex items-baseline justify-between gap-4">
-                  <h2 className="text-sm font-semibold text-ink">Pages to review</h2>
-                  <span className="text-2xs text-faint">Pages you own that need another look</span>
-                </div>
-                <div className="space-y-px">
-                  {data.reviewPages.map((p) => (
-                    <button key={p.id} type="button" onClick={() => ws.select(p.id)}
-                      className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left hover:bg-hover">
-                      <BadgeCheck size={16} className="shrink-0 text-amber-600 dark:text-amber-400" />
-                      <span className="min-w-0 flex-1 truncate text-sm text-ink">{p.title || 'Untitled'}</span>
-                      <span className="shrink-0 text-2xs text-faint">
-                        {p.reason === 'edited' ? 'Edited since verified' : 'Review date passed'} · verified {relativeTime(p.verifiedAt)}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            )}
-
             {recents.length > 0 && (
               <section className="mb-8">
                 <div className="mb-3 flex items-baseline justify-between gap-4">
@@ -244,8 +220,32 @@ export function Home() {
                 );
               })()}
             </div>
+            {!!data.reviewPages?.length && (
+              <section className="mb-8" aria-label="Pages to review">
+                <div className="mb-3 flex items-baseline justify-between gap-4">
+                  <h2 className="text-sm font-semibold text-ink">Pages to review</h2>
+                  <span className="text-2xs text-faint">Pages you own that need another look</span>
+                </div>
+                <div className="space-y-px">
+                  {data.reviewPages.map((p) => (
+                    <button key={p.id} type="button" onClick={() => ws.select(p.id)}
+                      className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left hover:bg-hover">
+                      <BadgeCheck size={16} className="shrink-0 text-amber-600 dark:text-amber-400" />
+                      <span className="min-w-0 flex-1 truncate text-sm text-ink">{p.title || 'Untitled'}</span>
+                      <span className="shrink-0 text-2xs text-faint">
+                        {p.reason === 'edited' ? 'Edited since verified' : 'Review date passed'} · verified {relativeTime(p.verifiedAt)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
           </>
         )}
+        {data && <Briefing key={'briefing-' + spaceId} data={data} userId={auth.user?.id} />}
+        <AgentActivity key={spaceId} needs={needs} />
+        <WorkflowStarter />
       </div>
     </div>
   );

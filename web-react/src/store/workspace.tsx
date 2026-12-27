@@ -17,7 +17,7 @@ import { currentSpaceFrom, groupBySpace, pageSiblings, spaceOf } from '../lib/sp
 import { setPendingSeed } from '../editor/pendingSeed';
 import { toast } from '../lib/toast';
 import { MAX_ARCHIVE_BYTES, MAX_IMPORT_BYTES, archiveKindOf } from '../lib/docFiles';
-import { readRoute, showDatabase, showDoc, showFolder, showHome, showSpace } from '../lib/route';
+import { readSection, showSection, restoreListPosition, readRoute, showDatabase, showDoc, showFolder, showHome, showSpace } from '../lib/route';
 import { folderChain } from '../lib/folderPath';
 import { useDocSaveTick } from '../lib/docSignal';
 import { placeAt } from '../lib/reorder';
@@ -28,7 +28,7 @@ import type { EditorMode, Folder, Page, PageId, Tag, Verification } from '../lib
 export type RightTab = 'intel' | 'comments' | 'outline' | 'details' | 'ai';
 
 /** Which surface fills the main column. Cheaper than a router for five screens. */
-export type View = 'home' | 'doc' | 'project' | 'folder' | 'tasks' | 'docs' | 'space' | 'calendar' | 'drive' | 'workflows';
+export type View = 'home' | 'doc' | 'project' | 'folder' | 'projects' | 'tasks' | 'docs' | 'space' | 'calendar' | 'drive' | 'workflows';
 /** Where '/' leads. Inside a chat's side panel people come for a document, so it is the list of them. */
 const START_VIEW: View = window.self !== window.top ? 'docs' : 'home';
 
@@ -48,6 +48,7 @@ interface WorkspaceState {
   openHome: () => void;
   /** Every project's work in one filterable list. */
   openTasks: () => void;
+  openProjects: () => void;
   /** Every page in one list — the way back to one nobody filed. */
   openAllDocs: () => void;
   /** Your own Google Calendar: day, week and month. */
@@ -316,7 +317,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [workspaceId] = useState('ws-metanoia');
   // Sign-in lands on the dashboard, never inside a document. currentId is still
   // restored below so Home can offer "continue where you left off".
-  const [view, setView] = useState<View>(START_VIEW);
+  const [view, setView] = useState<View>(() => readSection() ?? START_VIEW);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [pendingTaskId, setPendingTaskId] = useState<string | null>(null);
   const [activeViewId, setActiveViewId] = useState<string | null>(null);
@@ -427,6 +428,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     else if (projectId) { setActiveProjectId(projectId); setActiveViewId(viewId); setPendingTaskId(taskId); setView('project'); }
   }, []);
 
+  useEffect(() => restoreListPosition(), [routeTick, view, activeFolderId]);
+
   // Back/forward. The address is the source of truth here — this is the one
   // path where the URL changes without select() having been called.
   useEffect(() => {
@@ -457,7 +460,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setPendingTaskId(taskId);
         setView('project');
       } else {
-        setView(START_VIEW);
+        setView(readSection() ?? START_VIEW);
       }
       // A version-history takeover is tied to the page underneath it; going
       // back should leave it, not strand it over whatever loads next.
@@ -533,31 +536,37 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const openTasks = useCallback(() => {
     setView('tasks');
     setMobileDrawer(false);
-    // No address of its own, like a project — what matters is that the bar
-    // stops claiming a document is open.
-    showHome();
+    showSection('tasks');
+  }, []);
+
+  const openProjects = useCallback(() => {
+    setView('projects');
+    setMobileDrawer(false);
+    showSection('projects');
   }, []);
 
   const openAllDocs = useCallback(() => {
     setView('docs');
     setMobileDrawer(false);
-    // No address of its own, like Tasks and a project — what matters is that
-    // the bar stops claiming a document is open.
-    showHome();
+    showSection('docs');
   }, []);
 
   const openCalendar = useCallback(() => {
     setView('calendar');
     setMobileDrawer(false);
-    showHome();
+    showSection('calendar');
   }, []);
 
-  const openWorkflows = useCallback(() => { setView('workflows'); setMobileDrawer(false); showHome(); }, []);
+  const openWorkflows = useCallback(() => {
+    setView('workflows');
+    setMobileDrawer(false);
+    showSection('workflows');
+  }, []);
 
   const openDrive = useCallback(() => {
     setView('drive');
     setMobileDrawer(false);
-    showHome();
+    showSection('drive');
   }, []);
 
   const openProject = useCallback((id: string, taskId?: string, viewId?: string) => {
@@ -1040,6 +1049,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   } | null>(null);
   const importFiles = useCallback(async (files: File[], folderId: string | null, spaceId?: string): Promise<PageId | null> => {
     let first: PageId | null = null;
+    const undo = async (id: string) => {
+      await docsApi.undoNotion(id);
+      await Promise.all([refresh(), refreshProjects()]);
+      toast('Import undone. Pages moved to Trash and projects archived.');
+    };
     // One file failing no longer abandons the rest: a bad PDF in a selection of
     // ten used to import nothing after it, with only the first error shown.
     const failed: string[] = [];
@@ -1048,19 +1062,38 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       try {
         const kind = archiveKindOf(file);
         if (file.size > (kind ? MAX_ARCHIVE_BYTES : MAX_IMPORT_BYTES)) throw new Error(`it is bigger than ${kind ? 100 : 25} MB`);
+        const destination = await here(spaceId);
+        let review: string | undefined;
         if (kind === 'notion') {
-          const data = await docsApi.previewNotion(file);
+          const data = await docsApi.previewNotion(file, folderId, destination);
           const approved = await new Promise<boolean>(resolve => {
             setPreview({ data, decide: accept => { setPreview(null); resolve(accept); } });
           });
           if (!approved) continue;
+          if (data.undoId) {
+            await undo(data.undoId);
+            continue;
+          }
+          review = data.review ?? undefined;
         }
         // A zip lands as a new folder of pages; open that folder so they show.
         const row = kind
-          ? await docsApi.importArchive(file, kind, folderId, await here(spaceId))
-          : await docsApi.import(file, folderId, await here(spaceId));
-        warnings.push(...(row.warnings ?? []));
+          ? await docsApi.importArchive(file, kind, folderId, destination, review)
+          : await docsApi.import(file, folderId, destination);
         if (kind && 'folderId' in row) folderExpandedRef.current.add(row.folderId);
+        if ('importId' in row && row.importId) {
+          // Opening an editor can write new state. Let the importer undo
+          // before anyone opens the new pages.
+          const id = row.importId;
+          if (folderId) folderExpandedRef.current.add(folderId);
+          await Promise.all([refresh(), refreshProjects()]);
+          toast('Shared with your team. Select this zip again to undo later.', {
+            label: 'Undo',
+            onSelect: () => { void undo(id).catch(e => toast(e instanceof Error ? e.message : 'Could not undo the import.')); },
+          });
+          continue;
+        }
+        warnings.push(...(row.warnings ?? []));
         first ??= row.id;
       } catch (e) {
         failed.push(`${file.name} — ${e instanceof Error ? e.message : 'could not be imported'}`);
@@ -1391,7 +1424,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       pinnedIds, pinnedFolderIds, togglePin, toggleFolderPin,
       currentId, currentPage, loading, error, workspaceId,
       historyDocId, openHistory, closeHistory,
-      view, activeProjectId, activeFolderId, openHome, openTasks, openAllDocs, openCalendar, openWorkflows, openDrive, openProject, createTaskIn, pendingTaskId, clearPendingTask, pendingViewId: activeViewId, clearPendingView, openFolder, activeSpaceId, openSpace, projects, refreshProjects, spaces, refreshSpaces, moveToSpace, joinSpace, leaveSpace, createSpace, spaceTrees, currentSpaceId, switchSpace,
+      view, activeProjectId, activeFolderId, openHome, openTasks, openProjects, openAllDocs, openCalendar, openWorkflows, openDrive, openProject, createTaskIn, pendingTaskId, clearPendingTask, pendingViewId: activeViewId, clearPendingView, openFolder, activeSpaceId, openSpace, projects, refreshProjects, spaces, refreshSpaces, moveToSpace, joinSpace, leaveSpace, createSpace, spaceTrees, currentSpaceId, switchSpace,
       sidebarCollapsed, sidebarWidth, mobileDrawerOpen, rightPanel, paletteOpen, shareOpen,
       settingsOpen, trashOpen, inboxOpen, shortcutsOpen, captureOpen, mode, fullWidth, theme,
       refresh, select, toggleExpand, toggleFavorite, toggleLove, setVerification, toggleFolderFavorite, setVisibility, rename, applyTitleFromEditor,
@@ -1407,7 +1440,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       pinnedIds, pinnedFolderIds, togglePin, toggleFolderPin,
       currentId, currentPage, loading, error, workspaceId,
       historyDocId, openHistory, closeHistory,
-      view, activeProjectId, activeFolderId, openHome, openTasks, openAllDocs, openCalendar, openWorkflows, openDrive, openProject, createTaskIn, pendingTaskId, clearPendingTask, activeViewId, clearPendingView, openFolder, activeSpaceId, openSpace, projects, refreshProjects, spaces, refreshSpaces, moveToSpace, joinSpace, leaveSpace, createSpace, spaceTrees, currentSpaceId, switchSpace,
+      view, activeProjectId, activeFolderId, openHome, openTasks, openProjects, openAllDocs, openCalendar, openWorkflows, openDrive, openProject, createTaskIn, pendingTaskId, clearPendingTask, activeViewId, clearPendingView, openFolder, activeSpaceId, openSpace, projects, refreshProjects, spaces, refreshSpaces, moveToSpace, joinSpace, leaveSpace, createSpace, spaceTrees, currentSpaceId, switchSpace,
       sidebarCollapsed, sidebarWidth, mobileDrawerOpen, rightPanel, paletteOpen, shareOpen,
       settingsOpen, trashOpen, inboxOpen, shortcutsOpen, captureOpen, mode, fullWidth, theme,
       refresh, select, toggleExpand, toggleFavorite, toggleLove, setVerification, toggleFolderFavorite, setVisibility, rename, applyTitleFromEditor,

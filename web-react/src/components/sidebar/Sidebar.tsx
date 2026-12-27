@@ -1,3 +1,4 @@
+import { useCreateItems } from '../mobile/useCreateItems';
 /* Hallmark · component: the workspace sidebar · genre: modern-minimal
  * theme: project tokens (index.css)
  * states: default · hover · focus-visible · current · section folded ·
@@ -6,13 +7,13 @@
  */
 import {
   Archive,
+  Trash2,
   CalendarDays,
   CheckSquare,
   Workflow,
   ChevronDown,
   ChevronRight,
   ExternalLink,
-  FileText,
   Files,
   Folder,
   Home,
@@ -25,10 +26,8 @@ import {
   PanelLeftClose,
   Plus,
   Settings,
-  Shapes,
   Star,
   Table2,
-  Upload,
 } from 'lucide-react';
 import { Children, useEffect, useRef, useState, type ReactNode } from 'react';
 import { calendarConnected } from '../../lib/calendar';
@@ -37,18 +36,16 @@ import { MOD_LABEL } from '../../lib/hotkeys';
 import { SECTION_LIMIT, collapsedSections, toggleSection } from '../../lib/sidebarPrefs';
 import { copyLink } from '../../lib/clipboard';
 import { dbUrl } from '../../lib/route';
-import { pickImportFiles } from '../../lib/docFiles';
 import { avatarFor } from '../../lib/avatar';
 import { LogoMark } from '../brand/Logo';
 import { PageIcon } from '../ui/PageIcon';
 import type { ProjectMode, ProjectRow } from '../../lib/tasksApi';
 import { workspaces } from '../../data/mock';
-import { templates } from '../../data/templates';
 import { useAuth } from '../../store/auth';
 import { useWorkspace } from '../../store/workspace';
 import { isUnseen } from '../../lib/unseen';
 import { IconButton } from '../ui/IconButton';
-import { Menu, type MenuItem } from '../ui/Menu';
+import { Menu } from '../ui/Menu';
 import { RowInput } from '../ui/RowInput';
 import { rowAction } from '../ui/styles';
 import { PageTree } from './PageTree';
@@ -58,7 +55,7 @@ import { moveToSpaceItem } from '../../hooks/useMoveToSpace';
 import { ProjectIcon } from '../ui/ProjectIcon';
 import { SpaceSection } from './SpaceSection';
 import type { SpaceRow } from '../../lib/spacesApi';
-import { inCurrentSpace, spaceOf } from '../../lib/spaceTree';
+import { inCurrentSpace } from '../../lib/spaceTree';
 import { SpaceAvatar } from '../spaces/SpaceAvatar';
 import { SpaceSwitcher, useCurrentSpace } from '../spaces/SpaceSwitcher';
 
@@ -422,10 +419,8 @@ const NO_SPACE: SpaceRow = {
   created_by: null, member_count: 0, joined: true, position: 0,
 };
 
-/** A template's emoji, in the slot a menu row keeps for its icon. */
-const emojiIcon = (icon: string) => () => <span aria-hidden className="flex w-3.5 shrink-0 justify-center leading-none">{icon}</span>;
-
-export function Sidebar() {
+export function Sidebar({ onTemplates }: { onTemplates?: () => void }) {
+  const mobile = !!onTemplates;
   const ws = useWorkspace();
   const auth = useAuth();
   const activeWs = workspaces[0];
@@ -448,34 +443,7 @@ export function Sidebar() {
   const privateRootIds = ws.privateRootIds.filter(pageHere);
   const sharedRootIds = ws.sharedRootIds.filter(pageHere);
   const libraryRootIds = ws.libraryRootIds.filter(pageHere);
-  // A template shows in its own space, or in every space when marked so. A
-  // page made from one lands in the space you are in (the store's default).
-  const docTemplates = ws.docTemplates.filter((t) => t.templateEverywhere || !ws.spaces.length || spaceOf(t.spaceId, ws.spaces) === ws.currentSpaceId);
-
-  // The team's own templates first: a page somebody here wrote and marked
-  // beats a starter nobody chose.
-  const fromTemplate: MenuItem[] = [
-    ...docTemplates.map((t) => ({ icon: emojiIcon(t.icon), label: t.title || 'Untitled', onSelect: () => { void ws.createFromPage(t.id); } })),
-    ...templates.map((t, i) => ({
-      icon: emojiIcon(t.icon),
-      label: t.name,
-      separatorBefore: i === 0 && docTemplates.length > 0,
-      onSelect: () => { void ws.createFromTemplate(t); },
-    })),
-  ];
-  const newItems: MenuItem[] = [
-    { icon: FileText, label: 'Page', onSelect: () => { void ws.createPage(null); } },
-    { icon: Shapes, label: 'Design', onSelect: () => { void ws.createDesign(); } },
-    { icon: LayoutTemplate, label: 'From a template', items: fromTemplate },
-    {
-      icon: Upload,
-      label: 'Import…',
-      separatorBefore: true,
-      // No folder: an import from here lands beside the other unfiled
-      // documents, and the per-folder menu is where you say otherwise.
-      onSelect: () => { pickImportFiles().then((f) => { if (f.length) ws.importFiles(f, null); }); },
-    },
-  ];
+  const { newItems } = useCreateItems();
 
   const onResizeStart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -519,26 +487,35 @@ export function Sidebar() {
             </button>
           }
         />
-        <IconButton
+        {!mobile && <IconButton
           icon={<PanelLeftClose size={16} />}
           label="Close sidebar"
           keys={[MOD_LABEL, '\\']}
           onClick={() => ws.setSidebarCollapsed(true)}
           className="mn-hover-reveal opacity-0 transition-opacity duration-120 group-hover/head:opacity-100"
-        />
+        />}
       </div>
 
-      {/* primary nav — Search lives on the top bar now, where it acts on the
-          whole workspace; this tree is a list of places to go. Settings is not
-          one: it opens a dialog over wherever you already are, so it sits with
-          the account it belongs to, in the footer. */}
+      {mobile && (
+        <button aria-label="Settings" onClick={() => { ws.setMobileDrawer(false); ws.setSettingsOpen(true); }}
+          className="mx-3 mt-2 flex items-center gap-3 rounded-2xl border border-line bg-canvas p-3 text-left active:bg-hover">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white" style={{ background: av.color }}>{av.initials}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-semibold text-ink">{auth.user?.name || auth.user?.username}</span>
+            <span className="text-sm text-muted">Settings</span>
+          </span>
+          <Settings size={20} className="text-muted" />
+        </button>
+      )}
+      <div className={mobile ? 'scrollarea min-h-0 flex-1 overflow-y-auto' : 'contents'}>
       <div className="px-2 pt-2">
+        {mobile ? <h2 className="px-2 py-2 text-xs font-semibold text-muted">Workspace</h2> : <>
         <NavItem icon={<Home size={16} />} label="Home" active={ws.view === 'home'} onClick={ws.openHome} />
         <NavItem
           icon={<Inbox size={16} />}
           label="Inbox"
           alert={ws.unreadCount > 0}
-          onClick={() => ws.setInboxOpen(true)}
+          onClick={() => { ws.setMobileDrawer(false); ws.setInboxOpen(true); }}
           // accent-strong, not accent: white on #2383e2 is 4.0:1, and this is
           // 11px lettering inside a 16px pill.
           trailing={ws.unreadCount > 0 ? (
@@ -547,12 +524,16 @@ export function Sidebar() {
             </span>
           ) : undefined}
         />
-        <NavItem icon={<CheckSquare size={16} />} label="Tasks" active={ws.view === 'tasks'} onClick={ws.openTasks} />
+        <NavItem icon={<CheckSquare size={16} />} label="Tasks" active={ws.view === 'tasks' || ws.view === 'projects'} onClick={ws.openTasks} />
+        </>}
         <NavItem icon={<Workflow size={16} />} label="Workflows" active={ws.view === 'workflows'} onClick={ws.openWorkflows} />
         {hasCalendar && (
           <NavItem icon={<CalendarDays size={16} />} label="Calendar" active={ws.view === 'calendar'} onClick={ws.openCalendar} />
         )}
-        {/* Every page, filed or not, with Drive, tags and Trash on it. */}
+        {mobile ? <>
+          <NavItem icon={<LayoutTemplate size={16} />} label="Templates" onClick={onTemplates} />
+          <NavItem icon={<Trash2 size={16} />} label="Trash" onClick={() => { ws.setMobileDrawer(false); ws.setTrashOpen(true); }} />
+        </> : <>
         <NavItem icon={<Files size={16} />} label="Docs" active={ws.view === 'docs' || ws.view === 'drive'} onClick={ws.openAllDocs} />
         <Menu
           width={232}
@@ -564,10 +545,11 @@ export function Sidebar() {
             </button>
           }
         />
+        </>}
       </div>
 
       {/* scroll region */}
-      <div className="scrollarea mt-4 flex-1 overflow-y-auto px-2 pb-2">
+      <div className={cn('mt-4 px-2 pb-2', !mobile && 'scrollarea flex-1 overflow-y-auto')}>
         {(favoriteFolderIds.length > 0 || favoriteIds.length > 0) && (
           <section className="mb-5">
             <CollapsibleSection collapsed={collapsed} onToggle={toggle} sectionKey="favorites" label="Favorites" count={favoriteFolderIds.length + favoriteIds.length}>
@@ -613,7 +595,11 @@ export function Sidebar() {
         <SpaceSection key={space?.id ?? ''} space={space ?? NO_SPACE} collapsed={collapsed} onToggle={toggle} />
       </div>
 
-      {/* footer */}
+      {mobile && <button onClick={() => auth.logout()} className="flex min-h-12 w-full items-center gap-3 border-t border-line px-4 text-sm text-muted">
+        <LogOut size={16} /> Log out
+      </button>}
+      </div>
+      {!mobile && <>
       <div className="border-t border-line px-2 py-2">
         <div className="flex items-center gap-2 rounded-md px-1.5 py-1">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-3xs font-semibold text-white" style={{ background: av.color }}>{av.initials}</span>
@@ -634,11 +620,13 @@ export function Sidebar() {
           <IconButton icon={<LogOut size={16} />} label="Log out" side="top" tone="danger" onClick={() => auth.logout()} />
         </div>
       </div>
+      </>}
       </div>
 
-      <div onMouseDown={onResizeStart} className="group absolute right-0 top-0 h-full w-1 cursor-col-resize" role="separator" aria-label="Resize sidebar">
+      {!mobile && <div onMouseDown={onResizeStart} className="group absolute right-0 top-0 h-full w-1 cursor-col-resize" role="separator" aria-label="Resize sidebar">
         <div className="absolute right-0 top-0 h-full w-px bg-line transition-colors group-hover:w-0.5 group-hover:bg-accent" />
       </div>
+      }
     </aside>
   );
 }

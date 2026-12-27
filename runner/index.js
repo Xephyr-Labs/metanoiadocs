@@ -98,22 +98,33 @@ const api = async (path, init = {}) => {
   if (res.status === 204) return null;
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
-    throw new Error(`${init.method || 'GET'} ${path} → ${res.status} ${detail.slice(0, 300)}`);
+    const error = new Error(`${init.method || 'GET'} ${path} → ${res.status} ${detail.slice(0, 300)}`);
+    error.status = res.status;
+    throw error;
   }
   return res.json();
 };
 
 /** Run the CLI on one prompt. Resolves with what it printed and how it ended —
  *  a non-zero exit is an outcome to report, not an exception to throw. */
-function runCli(prompt) {
+function runCli(prompt, signal) {
   return new Promise((resolve) => {
     const [cmd, ...argv] = program();
-    const child = spawn(cmd, argv, { cwd: config.cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+    // A separate process group lets cancellation reach a CLI's own tools.
+    const group = process.platform !== 'win32';
+    const child = spawn(cmd, argv, { cwd: config.cwd, detached: group, stdio: ['pipe', 'pipe', 'pipe'] });
+    const terminate = () => {
+      if (!child.pid) return;
+      if (!group) return child.kill('SIGKILL');
+      try { process.kill(-child.pid, 'SIGKILL'); }
+      catch (e) { if (e.code !== 'ESRCH') console.error('[runner] could not stop command:', e.message); }
+    };
+    signal.addEventListener('abort', terminate, { once: true });
     let out = '';
     let err = '';
     const timer = setTimeout(() => {
       err += `\n[runner] killed after ${config.timeout / 60000} minutes.`;
-      child.kill('SIGKILL');
+      terminate();
     }, config.timeout);
 
     child.stdout.on('data', (d) => { out += d; process.stdout.write(d); });
@@ -128,8 +139,38 @@ function runCli(prompt) {
       clearTimeout(timer);
       resolve({ ok: code === 0, out, err: code === 0 ? '' : (err.trim() || `exited ${code}`) });
     });
+    // Cancellation can close the pipe while a large prompt is still being written.
+    child.stdin.on('error', e => { if (!signal.aborted) err += e.message; });
     child.stdin.end(prompt);
   });
+}
+
+// Only a definitive loss of the claim should interrupt local work.
+function startHeartbeat(run, onClaimLost) {
+  if (!run.claimId || !(run.heartbeatMs > 0)) return () => {};
+  let pending;
+  let stopped = false;
+  const timer = setInterval(async () => {
+    if (pending) return;
+    pending = new AbortController();
+    const timeout = setTimeout(() => pending.abort(), run.heartbeatMs);
+    try {
+      await api(`/agent/runs/${run.id}/heartbeat`, {
+        method: 'POST',
+        signal: pending.signal,
+        body: JSON.stringify({ claimId: run.claimId }),
+      });
+    } catch (e) {
+      if (!stopped && e.status === 404) {
+        clearInterval(timer);
+        onClaimLost();
+      } else if (!stopped) console.error('[runner] heartbeat:', e.message);
+    } finally {
+      clearTimeout(timeout);
+      pending = null;
+    }
+  }, run.heartbeatMs);
+  return () => { stopped = true; clearInterval(timer); pending?.abort(); };
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -160,11 +201,19 @@ async function main() {
     }
 
     console.log(`\n[runner] run ${run.id} — ${run.task?.title || run.trigger}`);
-    const { ok, out, err } = await runCli(buildPrompt(run));
+    const prompt = buildPrompt(run);
+    const claim = new AbortController();
+    const stopHeartbeat = startHeartbeat(run, () => claim.abort());
+    const { ok, out, err } = await runCli(prompt, claim.signal).finally(stopHeartbeat);
+    if (claim.signal.aborted) {
+      console.error('[runner] claim lost, skipping result');
+      if (config.once) break;
+      continue;
+    }
     try {
       await api(`/agent/runs/${run.id}/result`, {
         method: 'POST',
-        body: JSON.stringify({ ok, result: out.trim().slice(-20000), error: err.slice(-2000) }),
+        body: JSON.stringify({ ok, claimId: run.claimId, result: out.trim().slice(-20000), error: err.slice(-2000) }),
       });
       console.log(`[runner] reported ${ok ? 'done' : 'failed'}`);
     } catch (e) {

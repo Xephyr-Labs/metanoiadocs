@@ -460,6 +460,7 @@ export interface MyTask {
 }
 
 export interface HomePayload {
+  briefing?: { id: string; revision: number; instruction: string; changed_at: string; project_id: string; project_name: string }[];
   myTasks: Record<'overdue' | 'today' | 'week' | 'later', MyTask[]>;
   recentDocs: { id: string; title: string; icon: string; updated_at: string; preview?: string | null; updated_by_name: string | null }[];
   activity: ActivityRow[];
@@ -542,6 +543,13 @@ export interface AgentRunRow {
   task_id: string | null;
   trigger: 'assign' | 'mention' | 'manual';
   status: RunStatus;
+  started_at: string | null;
+  canCancel?: boolean;
+  stale?: boolean | null;
+  delivery?: {
+    decisions: Array<{ id: string; revision: number; current: string; rationale: string }>;
+    page: { id: string; verification: { state: 'verified' | 'needs_review' | 'unverified'; reason?: 'edited' | 'expired' } } | null;
+  } | null;
   result: string;
   error: string | null;
   created_at: string;

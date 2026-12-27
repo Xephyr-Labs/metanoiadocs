@@ -1910,7 +1910,7 @@ affine-list[data-mn-size='small'] > .affine-block-component > .affine-list-block
 /* Notification controls sit beside the item and remain available to touch and keyboard. */
 .mn-inbox-item { position: relative; border-bottom: 1px solid var(--line); }
 .mn-inbox-item:last-child { border-bottom: 0; }
-.mn-inbox-item > button { padding: 12px 140px 12px 8px; }
+.mn-inbox-item > [data-inbox-open] { padding: 12px 140px 12px 8px; }
 .mn-inbox-actions { position: absolute; right: 8px; top: 10px; display: flex; align-items: center; gap: 2px; opacity: 0; pointer-events: none; transition: opacity 120ms; }
 .mn-inbox-item:hover .mn-inbox-actions, .mn-inbox-item:focus-within .mn-inbox-actions { opacity: 1; pointer-events: auto; }
 .mn-inbox-actions button { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 6px; background: var(--canvas); color: var(--accent-strong); }
@@ -1918,7 +1918,18 @@ affine-list[data-mn-size='small'] > .affine-block-component > .affine-list-block
 .mn-inbox-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mn-inbox-actions button:disabled { opacity: .5; }
 @media (hover: none) { .mn-inbox-actions { opacity: 1; pointer-events: auto; } }
-@media (max-width: 500px) { .mn-inbox-item > button { padding-right: 108px; } .mn-inbox-actions { right: 2px; gap: 0; } .mn-inbox-actions button { width: 26px; height: 36px; } }
+@media (max-width: 767px) {
+  .mn-inbox-item { border-radius: 0; overflow-wrap: anywhere; }
+  .mn-inbox-item > [data-inbox-open] { padding: 15px 44px 15px 4px; gap: 12px; }
+  .mn-inbox-item > [data-inbox-open] > span { width: 36px; height: 36px; font-size: 13px; }
+  .mn-inbox-item [data-inbox-open] p:first-child { font-size: 15px; line-height: 1.4; }
+  .mn-inbox-item [data-inbox-open] .truncate {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    white-space: normal; margin-top: 4px; font-size: 14px;
+  }
+  .mn-inbox-item [data-inbox-open] p:last-child { margin-top: 4px; color: var(--muted); }
+  .mn-inbox-item textarea { font-size: 16px; }
+}
 @media (prefers-reduced-motion: reduce) { .mn-inbox-actions { transition: none; } }
 
 /* Note shadows (the edgeless note style menu, and stickies' "sticker"). They
@@ -1957,9 +1968,16 @@ html.dark {
   .mn-templates { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
 @media (max-width: 767px) {
+  .mn-settings-row:has(> div > [role="switch"]) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .mn-settings-row > div:has(> [role="switch"]) { width: auto; flex-shrink: 0; }
   .mn-home { padding: 1.25rem 1rem; }
-  .mn-home .mn-hit, [data-modal-panel] .mn-hit { min-height: 44px; }
-  .mn-home .mn-hit[aria-label], [data-modal-panel] .mn-hit[aria-label] { min-width: 40px; }
+  .mn-home .mn-hit, [data-modal-panel] .mn-hit:not([role="switch"]) { min-height: 44px; }
+  .mn-home .mn-hit[aria-label], [data-modal-panel] .mn-hit[aria-label]:not([role="switch"]) { min-width: 40px; }
   .mn-home input, [data-modal-panel] input[type=text] { font-size: 16px; }
   .mn-templates { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .mn-templates label { padding: 10px; }

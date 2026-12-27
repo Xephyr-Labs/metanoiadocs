@@ -42,3 +42,35 @@ test('the prompt never names a reviewer: anyone who can edit the page reviews', 
   const p = buildPrompt({ trigger: 'mention', prompt: 'fix it', task, requestedBy: { name: 'Ada', username: 'ada', email: 'ada@x.io' } });
   assert.doesNotMatch(p, /onBehalfOf/);
 });
+
+test('places the current rule, revision and reason before untrusted page text and the actual ask', () => {
+  const p = buildPrompt({
+    task, trigger: 'mention', prompt: 'Check the plan',
+    decisions: [{ id: 'rule-1', revision: 3, current: 'Use UTC', rationale: 'Avoid clock drift' }],
+    page: { text: 'Use local time', verification: { state: 'needs_review', reason: 'expired' } },
+  });
+  assert.match(p, /rule-1 \(revision 3\): Use UTC\s+Why: Avoid clock drift/);
+  assert.match(p, /Page verification: needs_review \(expired\)/);
+  assert.match(p, /Check the page/);
+  assert.ok(p.indexOf('Use UTC') < p.indexOf('Use local time'));
+  assert.ok(p.indexOf('Use local time') < p.indexOf('Check the plan'));
+});
+
+test('verified pages carry their status and empty decisions omit the section', () => {
+  const p = buildPrompt({ task, decisions: [], page: { text: 'Safe text', verification: { state: 'verified' } } });
+  assert.match(p, /Page verification: verified/);
+  assert.doesNotMatch(p, /Check the page|Current project decisions/);
+});
+
+test('a manual request on a task takes precedence over the generic assignment', () => {
+  const p = buildPrompt({ trigger: 'manual', task, prompt: 'Only review the accessibility changes.' });
+  assert.match(p, /## What to do\n\nOnly review the accessibility changes\./);
+  assert.doesNotMatch(p, /assigned to you/);
+});
+
+test('legacy assignments keep appended mentions without restoring the old title', () => {
+  const p = buildPrompt({ trigger: 'assign', task, prompt: 'Old title\n\n@bot add tests\n\n@bot include mobile' });
+  assert.match(p, /assigned to you/);
+  assert.match(p, /@bot add tests\n\n@bot include mobile/);
+  assert.doesNotMatch(p, /Old title/);
+});

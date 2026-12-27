@@ -106,28 +106,21 @@ export function linkNotionRows(tables, pageIds) {
   return linked;
 }
 
-export async function saveNotionTables(pool, tables, userId, spaceId) {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const keys = (await client.query('SELECT key FROM projects WHERE key IS NOT NULL')).rows.map(r => r.key);
-    for (const t of tables) {
-      const key = uniqueKey(deriveKey(t.name), keys);
-      keys.push(key);
-      await client.query('INSERT INTO projects (id,name,doc_id,created_by,space_id,task_seq,key,mode) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-        [t.id,t.name,t.docId,userId,spaceId,t.tasks.length,key,'data']);
-      for (const c of t.columns) {
-        await client.query("INSERT INTO db_props (id,project_id,key,label,type,position) VALUES ($1,$2,$3,$4,'text',$5)",
-          [c.id,t.id,'column_'+c.index,c.label,c.index]);
-      }
-      for (const [i,row] of t.tasks.entries()) {
-        await client.query('INSERT INTO tasks (id,project_id,num,title,position,props,created_by,updated_by,doc_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8)',
-          [randomUUID(),t.id,i+1,row.title,i,row.props,userId,row.docId ?? null]);
-      }
+// All tables participate in the same transaction as their pages and files.
+export async function saveNotionTables(client, tables, userId, spaceId) {
+  const keys = (await client.query('SELECT key FROM projects WHERE key IS NOT NULL')).rows.map(r => r.key);
+  for (const t of tables) {
+    const key = uniqueKey(deriveKey(t.name), keys);
+    keys.push(key);
+    await client.query('INSERT INTO projects (id,name,doc_id,created_by,space_id,task_seq,key,mode) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+      [t.id,t.name,t.docId,userId,spaceId,t.tasks.length,key,'data']);
+    for (const c of t.columns) {
+      await client.query("INSERT INTO db_props (id,project_id,key,label,type,position) VALUES ($1,$2,$3,$4,'text',$5)",
+        [c.id,t.id,'column_'+c.index,c.label,c.index]);
     }
-    await client.query('COMMIT');
-  } catch (e) {
-    await client.query('ROLLBACK');
-    throw e;
-  } finally { client.release(); }
+    for (const [i,row] of t.tasks.entries()) {
+      await client.query('INSERT INTO tasks (id,project_id,num,title,position,props,created_by,updated_by,doc_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8)',
+        [randomUUID(),t.id,i+1,row.title,i,row.props,userId,row.docId ?? null]);
+    }
+  }
 }

@@ -14,8 +14,10 @@
 //   markdown    any zip of .md files with relative links (Slab, GitHub wikis…)
 //
 // OneNote is not here: it only exports through Microsoft Graph.
-import { linkNotionRows, notionName, notionPageIndex, notionTables, saveNotionTables } from './notion-import.js';
+import { linkNotionRows, notionName, notionPageIndex, notionTables } from './notion-import.js';
 import crypto from 'node:crypto';
+import { isPerson } from './approval.js';
+import { fingerprint, publishNotion, receipt, reviewKey, undoNotion } from './notion-publish.js';
 import { pool } from './db.js';
 import { unzipSync } from './unzip.js';
 import { stripFrontMatter, titleFromMarkdown } from './import.js';
@@ -243,6 +245,11 @@ async function planMarkdown(kind, files, { store, newId, report, rootName }) {
       markdown: md,
     });
   }
+  if (kind === 'notion') {
+    const used = new Set([...pageIds.keys(), ...store.savedPaths]);
+    report.unused = [...files.keys()].filter(path => !used.has(path));
+    report.replacedViews = [...tables.keys()].filter(path => files.has(path) && files.has(tables.get(path).all));
+  }
   if (tables.size) pages.sort((a,b) => Number(!!a.taskPage) - Number(!!b.taskPage));
   return { folders, pages, ...(tables.size ? { tables: [...tables.values()] } : {}) };
 }
@@ -268,7 +275,7 @@ export async function planArchive(kind, rawFiles, { saveFile, rootName = 'Import
   const unresolved = [...new Set(report.unresolved)];
   return {
     ...plan,
-    ...(kind === 'notion' ? { attachmentPaths: store.savedPaths } : {}),
+    ...(kind === 'notion' ? { attachmentPaths: store.savedPaths, unused: report.unused, replacedViews: report.replacedViews } : {}),
     summary: {
       ...(plan.tables ? { databases: plan.tables.length, rows: plan.tables.reduce((n,t) => n+t.tasks.length,0) } : {}),
       pages: plan.pages.length, folders: plan.folders.length, attachments: store.count,
@@ -298,6 +305,12 @@ export function summaryLines(s) {
 let importing = false;
 
 export function registerArchiveRoutes(app, { requireUser, wrap, createDocRow, storeLinks, saveBlob, visibleFolder, raw }) {
+  app.post('/api/notion-imports/:id/undo', requireUser, wrap(async (req, res) => {
+    if (!isPerson(req) || req.token) return res.status(403).json({ error: 'Sign in as a person to undo an import.' });
+    const result = await undoNotion(req.params.id, req.user.id);
+    return res.status(result.error ? 409 : 200).json(result);
+  }));
+
   /**
    * Import a zip as a tree of pages. Raw bytes like every other import here;
    * the source, destination and zip name ride on the query string.
@@ -310,31 +323,62 @@ export function registerArchiveRoutes(app, { requireUser, wrap, createDocRow, st
   app.post('/api/docs/import-archive', requireUser, raw, wrap(async (req, res) => {
     const kind = String(req.query.kind || '');
     if (!ARCHIVE_KINDS.includes(kind)) return res.status(400).json({ error: `kind must be one of ${ARCHIVE_KINDS.join(', ')}` });
-    const name = String(req.query.name || 'Import').slice(0, 255);
+    let name = String(req.query.name || 'Import').slice(0, 255);
+    if (kind === 'notion' && req.get('X-Notion-Name')) {
+      try { name = decodeURIComponent(req.get('X-Notion-Name')).slice(0, 255); }
+      catch { return res.status(400).json({ error: 'Invalid archive name.' }); }
+    }
     const folderId = typeof req.query.folderId === 'string' && req.query.folderId ? req.query.folderId : null;
     if (folderId && !(await visibleFolder(folderId, req.user.id))) return res.status(403).json({ error: 'folder not accessible' });
 
     if (importing) return res.status(429).json({ error: 'Another import is running, try again in a minute.' });
     importing = true;
     try {
-    const preview = kind === 'notion' && req.query.preview === '1';
-    let plan;
+    if (kind === 'notion' && (!isPerson(req) || req.token)) return res.status(403).json({ error: 'Sign in as a person to import Notion files.' });
+    const rootName = name.replace(/\.zip$/i, '') || 'Import';
+    let files;
     try {
-      const files = unzipSync(req.body);
-      plan = await planArchive(kind, files, { saveFile: preview ? async () => '/preview' : saveBlob, rootName: name.replace(/\.zip$/i, '') || 'Import' });
+      files = unzipSync(req.body);
     } catch (e) {
-      // 415 like the single-file import: the request was fine, the file was not.
       return res.status(415).json({ error: e.message });
     }
-
-    if (preview) return res.json({
-      summary: plan.summary,
-      attachments: plan.attachmentPaths,
-      tables: (plan.tables ?? []).map(t => ({
-        name: t.name, titleColumn: t.titleColumn, columns: t.columns.map(c => c.label),
-        rows: t.tasks.length, linked: t.tasks.filter(row => row.docId).length,
-      })),
-    });
+    const makePlan = saveFile => planArchive(kind, files, { saveFile, rootName });
+    if (kind === 'notion') {
+      res.set('Cache-Control', 'no-store');
+      const hash = fingerprint(files);
+      const userId = req.user.id;
+      const destination = { folderId, spaceId: req.query.spaceId || null, rootName };
+      if (req.query.share === 'team' && req.query.preview !== '1') {
+        const result = await publishNotion({ hash, userId, destination, review: req.get('X-Notion-Review'), makePlan, saveBlob });
+        if (result.error) return res.status(409).json(result);
+        return res.json({ ...result, warnings: summaryLines(result.summary) });
+      }
+      let plan;
+      try {
+        plan = await makePlan(async () => '/preview');
+      } catch (e) {
+        return res.status(415).json({ error: e.message });
+      }
+      const prior = await receipt(pool, hash);
+      const duplicate = !!prior && !prior.undone;
+      return res.json({
+        duplicate,
+        undoId: duplicate && prior.owner_id === userId ? prior.id : null,
+        review: duplicate ? null : reviewKey(userId, hash, destination, prior?.id),
+        summary: plan.summary, attachments: plan.attachmentPaths, unused: plan.unused, replacedViews: plan.replacedViews,
+        root: plan.folders[0].name, pages: plan.pages.map(p => p.title),
+        tables: (plan.tables ?? []).map(t => ({
+          name: t.name, titleColumn: t.titleColumn, columns: t.columns.map(c => c.label),
+          rows: t.tasks.length, linked: t.tasks.filter(row => row.docId).length,
+        })),
+      });
+    }
+    let plan;
+    try {
+      plan = await makePlan(saveBlob);
+    } catch (e) {
+      return res.status(415).json({ error: e.message });
+    }
     const spaceId = await spaceForNew(pool, { folderSpace: await spaceOf(pool, 'folder', folderId), requested: req.query.spaceId });
     const folderIds = [];
     const pageIds = [];
@@ -367,7 +411,6 @@ export function registerArchiveRoutes(app, { requireUser, wrap, createDocRow, st
         const { rows } = await pool.query('SELECT state FROM doc_states WHERE doc_id = $1', [p.id]);
         if (rows[0]) await storeLinks(p.id, pageLinksOf(rows[0].state));
       }
-      if (plan.tables) await saveNotionTables(pool, plan.tables, req.user.id, spaceId);
     } catch (e) {
       await pool.query('DELETE FROM docs WHERE id = ANY($1)', [pageIds]).catch(() => {});
       await pool.query('DELETE FROM folders WHERE id = ANY($1)', [folderIds]).catch(() => {});
