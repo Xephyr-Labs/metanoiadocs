@@ -149,6 +149,10 @@ interface WorkspaceState {
    *  over whatever you were doing and dismissed. */
   shortcutsOpen: boolean;
   /** The one-line capture box, opened with `n` over whatever is on screen. */
+  personalTool: 'notes' | 'map' | null;
+  setPersonalTool: (tool: 'notes' | 'map' | null) => void;
+  splitId: string | null;
+  setSplitId: (id: string | null) => void;
   captureOpen: boolean;
   mode: EditorMode;
   fullWidth: boolean;
@@ -157,6 +161,7 @@ interface WorkspaceState {
   refresh: () => Promise<void>;
   select: (id: PageId) => void;
   toggleExpand: (id: PageId) => void;
+  setNoteColor: (id: PageId, color: string) => Promise<void>;
   toggleFavorite: (id: PageId) => void;
   toggleLove: (id: PageId) => void;
   /** Put a page's new verification (from docsApi.verify / unverify) in the sidebar's copy. */
@@ -232,6 +237,8 @@ function buildPages(rows: DocRow[]): Record<PageId, Page> {
       pinned: !!r.pinned,
       unseen: !!r.unseen,
       lastVisitedAt: r.my_last_at ?? null,
+      noteColor: r.note_color ?? undefined,
+      noteExcerpt: r.note_excerpt ?? undefined,
       isTemplate: !!r.is_template,
       templateEverywhere: !!r.template_everywhere,
       role: r.role,
@@ -372,6 +379,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [trashOpen, setTrashOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [personalTool, setPersonalTool] = useState<'notes' | 'map' | null>(null);
+  const [splitId, setSplitId] = useState<string | null>(null);
+  useEffect(() => setSplitId(null), [currentId, view]);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [allTags, setAllTags] = useState<Tag[]>([]);
   const [tagFilter, setTagFilter] = useState<string[]>([]);
@@ -687,6 +697,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const toggleExpand = useCallback((id: PageId) => {
     setPages((p) => (p[id] ? { ...p, [id]: { ...p[id], expanded: !p[id].expanded } } : p));
+  }, []);
+
+  const setNoteColor = useCallback(async (id: PageId, color: string) => {
+    await docsApi.setNoteColor(id, color);
+    setPages(p => p[id] ? { ...p, [id]: { ...p[id], noteColor: color } } : p);
   }, []);
 
   const toggleFavorite = useCallback((id: PageId) => {
@@ -1426,8 +1441,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       historyDocId, openHistory, closeHistory,
       view, activeProjectId, activeFolderId, openHome, openTasks, openProjects, openAllDocs, openCalendar, openWorkflows, openDrive, openProject, createTaskIn, pendingTaskId, clearPendingTask, pendingViewId: activeViewId, clearPendingView, openFolder, activeSpaceId, openSpace, projects, refreshProjects, spaces, refreshSpaces, moveToSpace, joinSpace, leaveSpace, createSpace, spaceTrees, currentSpaceId, switchSpace,
       sidebarCollapsed, sidebarWidth, mobileDrawerOpen, rightPanel, paletteOpen, shareOpen,
-      settingsOpen, trashOpen, inboxOpen, shortcutsOpen, captureOpen, mode, fullWidth, theme,
-      refresh, select, toggleExpand, toggleFavorite, toggleLove, setVerification, toggleFolderFavorite, setVisibility, rename, applyTitleFromEditor,
+      settingsOpen, trashOpen, inboxOpen, shortcutsOpen, captureOpen, personalTool, setPersonalTool, splitId, setSplitId, mode, fullWidth, theme,
+      refresh, select, toggleExpand, setNoteColor, toggleFavorite, toggleLove, setVerification, toggleFolderFavorite, setVisibility, rename, applyTitleFromEditor,
       createPage, createDesign, movePage, createChildPage, reorderPage, linkPage, reorderFolder, moveFolder, createFolder, renameFolder, setFolderColor, setIcon, toggleFolder, deleteFolder, createFromTemplate, docTemplates, createFromPage, setTemplate, importFiles, deletePage, restorePage,
       refreshTags, addTagToPage, removeTagFromPage, deleteTag, setTagFilter,
       setSidebarCollapsed, setSidebarWidth, setMobileDrawer, setRightPanel, setPaletteOpen, setShortcutsOpen, setCaptureOpen,
@@ -1442,8 +1457,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       historyDocId, openHistory, closeHistory,
       view, activeProjectId, activeFolderId, openHome, openTasks, openProjects, openAllDocs, openCalendar, openWorkflows, openDrive, openProject, createTaskIn, pendingTaskId, clearPendingTask, activeViewId, clearPendingView, openFolder, activeSpaceId, openSpace, projects, refreshProjects, spaces, refreshSpaces, moveToSpace, joinSpace, leaveSpace, createSpace, spaceTrees, currentSpaceId, switchSpace,
       sidebarCollapsed, sidebarWidth, mobileDrawerOpen, rightPanel, paletteOpen, shareOpen,
-      settingsOpen, trashOpen, inboxOpen, shortcutsOpen, captureOpen, mode, fullWidth, theme,
-      refresh, select, toggleExpand, toggleFavorite, toggleLove, setVerification, toggleFolderFavorite, setVisibility, rename, applyTitleFromEditor,
+      settingsOpen, trashOpen, inboxOpen, shortcutsOpen, captureOpen, personalTool, setPersonalTool, splitId, setSplitId, mode, fullWidth, theme,
+      refresh, select, toggleExpand, setNoteColor, toggleFavorite, toggleLove, setVerification, toggleFolderFavorite, setVisibility, rename, applyTitleFromEditor,
       createPage, createDesign, movePage, createChildPage, reorderPage, linkPage, reorderFolder, moveFolder, createFolder, renameFolder, setFolderColor, setIcon, toggleFolder, deleteFolder, createFromTemplate, docTemplates, createFromPage, setTemplate, importFiles, deletePage, restorePage,
       refreshTags, addTagToPage, removeTagFromPage, deleteTag, toggleTheme, routeTick,
     ],

@@ -64,6 +64,8 @@ export interface Page {
   /** Offered as a starting point for new pages. A template is an ordinary page
    *  that happens to be marked — it stays in the sidebar, in search and in All
    *  documents, and is edited like any other. */
+  noteColor?: string;
+  noteExcerpt?: string;
   isTemplate: boolean;
   /** Offered as a template in every space, not only its own. */
   templateEverywhere: boolean;

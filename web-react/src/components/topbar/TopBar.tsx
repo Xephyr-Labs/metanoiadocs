@@ -21,7 +21,7 @@ import {
   Minimize2,
   Moon,
   MoreHorizontal,
-  PanelLeft,
+  PanelLeft, Columns2,
   PanelRight,
   Pin,
   Printer,
@@ -422,6 +422,11 @@ export function TopBar() {
           </span>
           <PresenceStack />
           <EditModeSwitch page={page} />
+          {page.kind !== 'design' && <IconButton className="hidden md:inline-flex" label="Split view" icon={<Columns2 size={16} />}
+            active={ws.splitId === page.id} onClick={() => {
+              ws.setRightPanel(null);
+              ws.setSplitId(ws.splitId ? null : page.id);
+            }} />}
           {page.role === 'owner' ? (
             <Menu
               align="end"

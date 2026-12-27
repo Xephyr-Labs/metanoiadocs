@@ -1,0 +1,25 @@
+[data-paper="butter"] { --paper: #fff0b0; --night-paper: #493e1e; }
+[data-paper="peach"]  { --paper: #ffdcc1; --night-paper: #503424; }
+[data-paper="mint"]   { --paper: #cef1df; --night-paper: #1c4238; }
+[data-paper="sky"]    { --paper: #d4ebff; --night-paper: #203c56; }
+[data-paper="rose"]   { --paper: #ffdbe4; --night-paper: #512c3b; }
+[data-paper="lilac"]  { --paper: #e8deff; --night-paper: #3b3157; }
+[data-paper="plain"]  { --paper: var(--canvas); --night-paper: var(--canvas); }
+
+[data-paper] {
+  --sheet: var(--paper);
+  --muted: color-mix(in srgb, var(--ink) 86%, var(--sheet));
+  background: var(--sheet);
+  border: 1px solid color-mix(in srgb, var(--ink) 10%, var(--sheet));
+}
+html.dark [data-paper] { --sheet: var(--night-paper); }
+.note-swatch { border-color: color-mix(in srgb, var(--ink) 22%, var(--sheet)); }
+.note-composer {
+  background: color-mix(in srgb, var(--sheet) 52%, var(--canvas));
+}
+.note-tile:hover,
+.note-tile:focus-within,
+.note-composer:focus-within {
+  border-color: color-mix(in srgb, var(--ink) 35%, var(--sheet));
+}
+.note-tile[data-new] { border-color: var(--accent-strong); }
