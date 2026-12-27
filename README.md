@@ -27,8 +27,9 @@ Run one app container and Postgres. Invite your whole team for free.
 ### Start with real work
 
 - **Plan a project.** Open **Workflows** below **Tasks** in the sidebar, or choose **Menu → Workflows** on a phone. Select **Start a workflow** to preview a product launch, team onboarding, content calendar, research sprint or incident review. Each template creates a project with three milestones, a shared brief and private meeting notes. You can also start from **Home**.
+- **Check a change.** Open **Decisions** in a task project to review old wording, check a plan and give agents current instructions. [Try it with a sample change](docs/decisions.md).
 - **Automate a task.** In **Workflows**, select a project and choose **Manage rules → New rule**. Try setting progress to 100% when a task moves to Done. Move a task to Done, then check **Run history** for the result.
-- **Bring your Notion pages.** Choose **Home → Import → Notion** and select a Markdown & CSV export with subpages. Review detected databases, row titles, text columns, linked pages and attachments before choosing **Confirm import**. **Imported pages and projects are shared with your team.** [Check what transfers](docs/notion-import.md) before uploading private material.
+- **Bring your Notion pages.** Choose **Home → Import → Notion** and select a Markdown & CSV export with subpages. Review pages, databases, attachments and skipped files privately before choosing **Share with team**. Select the same export again to undo an unchanged import. [Check what transfers](docs/notion-import.md).
 - **Delegate a task.** Connect a [runner](runner/), assign a task to an agent and review its work. For a read-only connection, see [browser authorization](docs/mcp-browser.md).
 
 ---

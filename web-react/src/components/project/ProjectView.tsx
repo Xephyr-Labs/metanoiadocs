@@ -7,7 +7,7 @@
  *       hairline so navigation and chrome are not one undifferentiated field.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Columns3, Download, FolderOpen, Hash, Inbox, LayoutTemplate, MoreHorizontal, Plus, Tags, Upload, Workflow, Zap } from 'lucide-react';
+import { BookOpenCheck, ChevronDown, Columns3, Download, FolderOpen, Hash, Inbox, LayoutTemplate, MoreHorizontal, Plus, Tags, Upload, Workflow, Zap } from 'lucide-react';
 import { useWorkspace } from '../../store/workspace';
 import { showDatabase } from '../../lib/route';
 import { tasksApi, VIEW_KINDS, type RowTemplateRow, type TaskRow, type TaskStatus, type ViewKind } from '../../lib/tasksApi';
@@ -34,6 +34,7 @@ import { SearchSelect } from '../ui/SearchSelect';
 import { PropsDialog } from './props/PropsDialog';
 import { PropertyVisibility } from './props/PropertyVisibility';
 import { ViewTabs } from './ViewTabs';
+import { DecisionsDialog } from './DecisionsDialog';
 import { TaskPeek } from './TaskPeek';
 import { AutomationsDialog } from './AutomationsDialog';
 import { ProjectKeyDialog } from './ProjectKeyDialog';
@@ -68,6 +69,15 @@ export function ProjectView() {
   const ws = useWorkspace();
   const project = ws.projects.find((p) => p.id === ws.activeProjectId) ?? null;
   const [open, setOpen] = useState<TaskRow | null>(null);
+  const [decisions, setDecisions] = useState<{ projectId: string; taskId?: string } | null>(null);
+  // Consume the Home link before the active view replaces the URL.
+  useEffect(() => {
+    const url = new URL(location.href);
+    if (!ws.activeProjectId || url.searchParams.get('decisions') !== '1') return;
+    setDecisions({ projectId: ws.activeProjectId });
+    url.searchParams.delete('decisions');
+    history.replaceState(history.state, '', url);
+  }, [ws.activeProjectId]);
   const [kindsOpen, setKindsOpen] = useState(false);
   const [propsOpen, setPropsOpen] = useState(false);
   const [keyOpen, setKeyOpen] = useState(false);
@@ -265,6 +275,12 @@ export function ProjectView() {
             onDelete={(id) => { void v.remove(id); }}
           />
           <div className="ml-auto flex shrink-0 items-center gap-2">
+            {!isData && (
+              <Button variant="ghost" size="sm" aria-label="Decisions" title="Decisions"
+                className="px-1.5 sm:px-2.5" onClick={() => setDecisions({ projectId: project.id })}>
+                <BookOpenCheck size={16} /><span className="hidden sm:inline">Decisions</span>
+              </Button>
+            )}
             <div className="flex items-center">
               <Button
                 variant="primary"
@@ -540,7 +556,15 @@ export function ProjectView() {
         onChanged={loadRowTemplates}
       />
 
+      {!isData && decisions?.projectId === project.id && (
+        <DecisionsDialog key={project.id} projectId={project.id} name={project.name}
+          taskId={decisions.taskId} onClose={() => setDecisions(null)}
+          onRepair={(id, title) => { syncPageTitle(id, { title }); p.refresh(); ws.refreshProjects(); }}
+        />
+      )}
+
       <TaskPeek
+        onExplain={(taskId) => setDecisions({ projectId: project.id, taskId })}
         key={openTask?.id ?? 'none'}
         task={openTask}
         mode={project.mode}

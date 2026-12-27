@@ -55,7 +55,9 @@ try {
   await page.getByText('Row titles from Name').waitFor();
   assert.equal((await (await api.get('/api/projects')).json()).length, before.size);
   const upload = page.waitForResponse(r => r.url().includes("/docs/import-archive") && !r.url().includes("preview=1"));
-  await button('Confirm import').click();
+  assert.equal(await button('Share with team').isDisabled(), true);
+  await page.getByRole('checkbox', { name: /^Share all listed pages/ }).check();
+  await button('Share with team').click();
   const response = await upload;
   const result = await response.json();
   assert.equal(response.status(), 200, result.error);
@@ -65,7 +67,21 @@ try {
   assert.equal(imported.length, 2);
   assert.ok(imported.find(t => t.title === 'Interview').doc_id);
   assert.ok(Object.values(imported.find(t => t.title === 'Interview').props).includes('Design'));
-  console.log('PASS Notion preview, cancel, confirm, linked pages, project rows and text values');
+  const interview = imported.find(t => t.title === 'Interview');
+  const search = async () => (await api.get('/api/search?q=Interview')).json();
+  assert.ok((await search()).some(hit => hit.id === interview.id));
+  await button('Import').first().click();
+  const repeatPicker = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: /^Notion/ }).click();
+  await (await repeatPicker).setFiles(archive);
+  await button('Undo import').waitFor();
+  assert.equal(await button('Share with team').count(), 0);
+  const undo = page.waitForResponse(r => r.url().endsWith('/notion-imports/' + result.importId + '/undo'));
+  await button('Undo import').click();
+  assert.equal((await undo).status(), 200);
+  assert.equal((await search()).some(hit => hit.id === interview.id || hit.id === interview.doc_id), false);
+  assert.equal((await (await api.get('/api/projects')).json()).length, before.size);
+  console.log('PASS Notion private preview, cancel, explicit share, linked rows, duplicate, undo and search removal');
 
   await page.goto('/db/' + projectId);
   await page.getByText('Table', { exact: true }).first().click();
@@ -166,7 +182,8 @@ try {
   await page.getByRole('button', { name: /Start a workflow/ }).click();
   await page.getByRole('region', { name: 'Start a workflow' }).getByText('Content calendar', { exact: true }).click();
   assert.ok(await page.getByRole('radio', { name: 'Content calendar' }).isChecked());
-  await page.getByRole('button', { name: 'Import', exact: true }).first().click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Create' }).getByRole('button', { name: 'Import…', exact: true }).click();
   await page.getByRole('button', { name: /^Notion/ }).waitFor();
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
   console.log('PASS mobile templates and import sheet');

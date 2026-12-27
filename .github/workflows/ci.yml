@@ -108,6 +108,11 @@ jobs:
           nohup node src/index.js > ../server.log 2>&1 &
           for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:8092/ && break; sleep 1; done
           curl -sf -o /dev/null http://localhost:8092/ || (cat ../server.log; exit 1)
+      - name: Verify decision, agent and import permissions with PostgreSQL
+        working-directory: server
+        run: |
+          AGENT_TEST_DATABASE_URL="$DATABASE_URL" DECISION_TEST_DATABASE_URL="$DATABASE_URL" NOTION_TEST_DATABASE_URL="$DATABASE_URL" \
+            node --test --test-concurrency=1 src/decisions.test.js src/agent-runs.test.js src/notion-publish.test.js
       - name: Typing cost
         working-directory: e2e
         env:
@@ -121,6 +126,7 @@ jobs:
           npm run perf
           node workspace-start/run.mjs
           node mobile-touch/run.mjs
+          DISPOSABLE=yes node decisions/run.mjs
       - name: Server log
         if: failure()
         run: cat server.log

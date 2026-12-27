@@ -117,7 +117,7 @@ export function registerHomeRoutes(app, { requireUser, wrap }) {
     const today = dayIn(zoneOf(req.user));
     const space = typeof req.query.spaceId === 'string' && req.query.spaceId ? req.query.spaceId : null;
     const sp = space ? [space] : [];
-    const [activity, myTasks, recentDocs, projects, reviewPages] = await Promise.all([
+    const [activity, myTasks, recentDocs, projects, reviewPages, briefing] = await Promise.all([
       pool.query(ACTIVITY_SQL(space), [uid, ...sp]),
       pool.query(MY_TASKS_SQL(space), [uid, today, ...sp]),
       pool.query(
@@ -150,6 +150,21 @@ export function registerHomeRoutes(app, { requireUser, wrap }) {
         [space ?? uid, today]
       ),
       reviewPagesFor(uid, space),
+      pool.query(`
+        SELECT r.id, r.revision, r.active->>'current' AS instruction, r.changed_at,
+               p.id AS project_id, p.name AS project_name
+          FROM project_decisions r JOIN projects p ON p.id=r.project_id
+         WHERE r.retired_at IS NULL AND p.archived_at IS NULL AND p.mode <> 'data'
+           AND ${IN_SPACE('p.space_id', 2, space)}
+           AND (r.owner_id=$1 OR EXISTS (
+             SELECT 1 FROM tasks t JOIN task_assignees a ON a.task_id=t.id
+              WHERE a.user_id=$1 AND t.project_id=p.id AND t.deleted_at IS NULL
+                AND t.status NOT IN ('done','approved','discarded')
+                AND (r.task_id IS NULL OR t.id=r.task_id)
+                AND NOT coalesce((r.exceptions->t.id->>'title')=t.title
+                    AND (r.exceptions->t.id->>'expires')::bigint > extract(epoch FROM now())*1000,false)
+           ))
+         ORDER BY r.changed_at DESC LIMIT 10`, [uid,...sp]),
     ]);
 
     const buckets = { overdue: [], today: [], week: [], later: [] };
@@ -161,6 +176,7 @@ export function registerHomeRoutes(app, { requireUser, wrap }) {
       activity: activity.rows,
       projects: projects.rows,
       reviewPages,
+      briefing: briefing.rows,
     });
   }));
 

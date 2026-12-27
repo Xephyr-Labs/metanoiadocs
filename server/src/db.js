@@ -1,3 +1,4 @@
+import { notionMigration } from './notion-migration.js';
 import pg from 'pg';
 import crypto from 'node:crypto';
 import { KEY_PREFIX, deriveKey, uniqueKey } from './task-key.js';
@@ -15,6 +16,7 @@ export async function initSchema() {
       created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
     );
 
+    ${notionMigration}
     CREATE TABLE IF NOT EXISTS sessions (
       token      TEXT PRIMARY KEY,
       user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -857,6 +859,8 @@ export async function initSchema() {
     );
     CREATE INDEX IF NOT EXISTS agent_runs_queue_idx
       ON agent_runs(agent_id, created_at) WHERE status = 'queued';
+    CREATE INDEX IF NOT EXISTS agent_runs_waiting_idx
+      ON agent_runs(agent_id, task_id, created_at) WHERE status = 'waiting';
     CREATE INDEX IF NOT EXISTS agent_runs_task_idx
       ON agent_runs(task_id, created_at DESC);
     -- One open run per agent per task. Re-assigning a task the agent is already
@@ -867,6 +871,29 @@ export async function initSchema() {
     CREATE UNIQUE INDEX IF NOT EXISTS agent_runs_one_open_idx
       ON agent_runs(agent_id, task_id) WHERE status IN ('queued', 'running');
     -- The comment that asked, so an agent can answer in that thread.
+    ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS delivery JSONB;
+    ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS heartbeat_at TIMESTAMPTZ;
+    ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS attempts INTEGER NOT NULL DEFAULT 0;
+    UPDATE agent_runs SET attempts = 1 WHERE attempts = 0 AND status = 'running';
+
+    -- Scope is retained even if a task is deleted. SET NULL would silently
+    -- promote its rule to a project-wide instruction.
+    CREATE TABLE IF NOT EXISTS project_decisions (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      owner_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      task_id TEXT,
+      revision INTEGER NOT NULL,
+      active JSONB NOT NULL,
+      history JSONB NOT NULL DEFAULT '[]',
+      exceptions JSONB NOT NULL DEFAULT '{}',
+      checks JSONB NOT NULL DEFAULT '[]',
+      evidence JSONB NOT NULL DEFAULT '[]',
+      changed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      retired_at TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS project_decisions_active ON project_decisions(project_id, changed_at DESC) WHERE retired_at IS NULL;
+
     ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS comment_id TEXT REFERENCES comments(id) ON DELETE SET NULL;
 
     -- ── automations ─────────────────────────────────────────────────────────

@@ -144,6 +144,86 @@ export function readRoute(): Route {
   return parseRoute(location.pathname, location.hash, location.search);
 }
 
+const sections = ['home', 'docs', 'tasks', 'projects', 'workflows', 'calendar', 'drive'] as const;
+export type Section = typeof sections[number];
+
+export function readSection(): Section | undefined {
+  if (location.pathname !== '/') return;
+  const value = new URLSearchParams(location.search).get('view');
+  return sections.find(section => section === value);
+}
+
+// history.back() completes asynchronously. A fast create or search result
+// can select a destination while the browser still shows the dialog entry.
+// Write that destination after the pop so it cannot be immediately undone.
+let dismissing: { destination?: () => void } | null = null;
+
+export function dismissPhoneDialog() {
+  dismissing = {};
+  history.back();
+}
+
+export function finishPhoneDismissal(returned: boolean) {
+  const pending = dismissing;
+  dismissing = null;
+  if (returned) pending?.destination?.();
+}
+
+// Only follow history from the app's Back arrow if this entry was pushed
+// by the workspace. A cold link still goes up to its folder or collection.
+function navigate(path: string, replace: boolean, state: object = {}) {
+  if (dismissing) {
+    dismissing.destination = () => navigate(path, false, state);
+    return;
+  }
+  if (replace) {
+    history.replaceState({ ...state, workspaceBack: history.state?.workspaceBack }, '', path);
+    return;
+  }
+  if (history.state?.phoneDialog) {
+    history.replaceState({ ...state, workspaceBack: true }, '', path);
+    return;
+  }
+  saveListPosition();
+  history.pushState({ ...state, workspaceBack: true }, '', path);
+}
+
+export function saveListPosition() {
+  const list = document.querySelector('#main [data-view-scroll]');
+  if (list) history.replaceState({ ...history.state, listTop: list.scrollTop }, '');
+}
+
+export function showSection(section: Section, replace = false) {
+  const path = section === 'home' ? '/' : '/?view=' + section;
+  if (location.pathname + location.search + location.hash !== path) navigate(path, replace);
+}
+
+// The list may still be loading when the browser restores its entry.
+// Stop trying as soon as the user starts scrolling on their own.
+export function restoreListPosition() {
+  const top = history.state?.listTop;
+  if (!top) return;
+  const until = performance.now() + 3000;
+  let frame: number;
+  function stop() {
+    cancelAnimationFrame(frame);
+    window.removeEventListener('touchstart', stop);
+    window.removeEventListener('wheel', stop);
+    window.removeEventListener('keydown', stop);
+  }
+  function restore() {
+    const list = document.querySelector('#main [data-view-scroll]');
+    if (list) list.scrollTop = top;
+    if ((list && Math.abs(list.scrollTop - top) < 1) || performance.now() > until) stop();
+    else frame = requestAnimationFrame(restore);
+  }
+  window.addEventListener('touchstart', stop, { passive: true });
+  window.addEventListener('wheel', stop, { passive: true });
+  window.addEventListener('keydown', stop);
+  frame = requestAnimationFrame(restore);
+  return stop;
+}
+
 /**
  * Point the address at a document without reloading. `replace` is for the
  * initial sync — restoring the last-open page on sign-in should not leave a
@@ -152,7 +232,7 @@ export function readRoute(): Route {
 export function showDoc(docId: string, { replace = false } = {}): void {
   const path = `/d/${encodeURIComponent(docId)}`;
   if (location.pathname === path && !location.hash) return;
-  history[replace ? 'replaceState' : 'pushState']({ docId }, '', path);
+  navigate(path, replace, { docId });
 }
 
 /** Point the address at a database, optionally at one of its views. Same
@@ -160,26 +240,25 @@ export function showDoc(docId: string, { replace = false } = {}): void {
 export function showDatabase(projectId: string, viewId?: string | null, { replace = false } = {}): void {
   const path = dbPath(projectId, viewId);
   if (location.pathname === path && !location.hash) return;
-  history[replace ? 'replaceState' : 'pushState']({ projectId, viewId }, '', path);
+  navigate(path, replace, { projectId, viewId });
 }
 
 /** Point the address at a folder. Same contract as `showDoc`. */
 export function showFolder(folderId: string, { replace = false } = {}): void {
   const path = `/f/${encodeURIComponent(folderId)}`;
   if (location.pathname === path && !location.hash) return;
-  history[replace ? 'replaceState' : 'pushState']({ folderId }, '', path);
+  navigate(path, replace, { folderId });
 }
 
 /** Point the address at a space's page. Same contract as `showDoc`. */
 export function showSpace(spaceId: string, { replace = false } = {}): void {
   const path = `/s/${encodeURIComponent(spaceId)}`;
   if (location.pathname === path && !location.hash) return;
-  history[replace ? 'replaceState' : 'pushState']({ spaceId }, '', path);
+  navigate(path, replace, { spaceId });
 }
 
 export function showHome({ replace = false } = {}): void {
-  if (location.pathname === '/' && !location.hash) return;
-  history[replace ? 'replaceState' : 'pushState']({}, '', '/');
+  showSection('home', replace);
 }
 
 /**

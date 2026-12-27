@@ -713,8 +713,8 @@ paths:
 
         Claiming is atomic and skips locked rows, so several runners on one
         account each take a different run rather than queueing on a lock. A
-        claimed run nobody reports on within `AGENT_RUN_STALE_MIN` minutes
-        (default 30) goes back on the queue.
+        claimed run goes back on the queue after `AGENT_RUN_STALE_MIN` minutes
+        (default 30) without a heartbeat or result.
       responses:
         '200':
           description: A run, with everything needed to do it
@@ -724,13 +724,35 @@ paths:
         '204': { description: Nothing queued }
         '403': { $ref: '#/components/responses/Error' }
 
+  /api/agent/runs/{id}/heartbeat:
+    post:
+      tags: [Agents]
+      summary: Renew the active claim while work continues
+      description: Send this request every `heartbeatMs` milliseconds until the command finishes.
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [claimId]
+              properties:
+                claimId: { type: string }
+      responses:
+        '204': { description: Claim renewed }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { description: No matching active claim }
+
   /api/agent/runs/{id}/result:
     post:
       tags: [Agents]
       summary: Report what happened
       description: |
-        Posts the result as a comment on the task's page, making that page if
-        the task had none, and notifies whoever triggered the run.
+        Records the result. When the original destination is still accessible,
+        posts a comment and notifies the requester if they can read the page.
+        Always send the claim ID. Only a first attempt accepts a legacy report
+        without it. An outdated claim receives HTTP 404.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
@@ -740,6 +762,7 @@ paths:
               type: object
               properties:
                 ok: { type: boolean, default: true }
+                claimId: { type: string }
                 result: { type: string, description: "Markdown, posted as the comment" }
                 error: { type: [string, 'null'] }
                 comment:
@@ -755,6 +778,7 @@ paths:
                 type: object
                 properties:
                   ok: { const: true }
+                  stale: { type: [boolean, 'null'] }
                   docId: { type: [string, 'null'] }
         '404': { $ref: '#/components/responses/Error' }
 
@@ -795,6 +819,7 @@ paths:
     post:
       tags: [Agents]
       summary: Cancel a queued or running run
+      description: Only the requester, assigned agent or administrator can cancel. Local commands may continue.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       responses:
         '200':
@@ -802,6 +827,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RunRow' }
+        '404': { description: Run unavailable for cancellation }
 
   /api/webhooks:
     get:
@@ -1387,11 +1413,24 @@ components:
         active: { type: boolean }
         position: { type: integer }
 
+    RunDecisions:
+      type: array
+      items:
+        type: object
+        properties:
+          id: { type: string }
+          revision: { type: integer }
+          current: { type: string }
+          rationale: { type: string }
+
     Run:
       type: object
       description: A claimed run, with its context read fresh at claim time.
       properties:
         id: { type: string }
+        claimId: { type: string }
+        heartbeatMs: { type: integer }
+        decisions: { $ref: '#/components/schemas/RunDecisions' }
         trigger: { type: string, enum: [assign, mention, manual] }
         prompt: { type: string, description: "What was asked — a comment's text, or the title" }
         createdAt: { type: string, format: date-time }
@@ -1404,6 +1443,11 @@ components:
             id: { type: string }
             title: { type: string }
             text: { type: string }
+            verification:
+              type: object
+              properties:
+                state: { enum: [verified, needs_review, unverified] }
+                reason: { enum: [edited, expired] }
         comment:
           type: [object, 'null']
           description: The comment that asked. Reply with `thread_id` as `parentId`.
@@ -1424,6 +1468,17 @@ components:
         doc_id: { type: [string, 'null'] }
         trigger: { type: string, enum: [assign, mention, manual] }
         status: { type: string, enum: [queued, running, done, failed, cancelled] }
+        canCancel: { type: boolean }
+        stale: { type: [boolean, 'null'], description: Whether applicable decisions have changed since claim }
+        delivery:
+          type: [object, 'null']
+          properties:
+            decisions: { $ref: '#/components/schemas/RunDecisions' }
+            page:
+              type: [object, 'null']
+              properties:
+                id: { type: string }
+                verification: { type: object }
         result: { type: string }
         error: { type: [string, 'null'] }
         created_at: { type: string, format: date-time }

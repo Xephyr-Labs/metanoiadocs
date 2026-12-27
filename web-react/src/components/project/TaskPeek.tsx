@@ -4,7 +4,7 @@
  * states: opening · loaded · data mode · no page yet · dependency added ·
  *         dependency removed · backlinked · empty property · deleting
  */
-import { ArrowRight, CalendarClock, ChevronDown, ExternalLink, Link2, MoreHorizontal, Plus, Settings2, Trash2, X } from 'lucide-react';
+import { ArrowRight, BookOpenCheck, CalendarClock, ChevronDown, ExternalLink, Link2, MoreHorizontal, Plus, Settings2, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { calendarDate, fullTime, relativeTime } from '../../lib/time';
 import type { UserRow } from '../../lib/docsApi';
@@ -53,6 +53,7 @@ interface Props {
   statusColors?: Record<string, string>;
   /** The project's labels for, and hiding of, built-in properties. */
   builtinOverrides?: Record<string, BuiltinOverride>;
+  onExplain?: (id: string) => void;
   onClose: () => void;
   onPatch: (id: string, body: TaskPatch) => void;
   onSetProp: (taskId: string, propId: string, value: unknown) => void;
@@ -149,7 +150,7 @@ function fitTitle(el: HTMLTextAreaElement | null) {
 
 export function TaskPeek({
   task, mode, tasks, props, sprints, users, statusColors, builtinOverrides, onClose, onPatch, onSetProp, onDelete, onAddDep, onRemoveDep,
-  onManageKinds, onManageProps, onEditOptions, onTagsChanged,
+  onExplain, onManageKinds, onManageProps, onEditOptions, onTagsChanged,
 }: Props) {
   const ws = useWorkspace();
   const auth = useAuth();
@@ -358,6 +359,12 @@ export function TaskPeek({
             }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
           />
+          {mode !== 'data' && onExplain && (
+            <button type="button" onClick={() => onExplain(task.id)}
+              className="mn-hit flex items-center gap-1.5 rounded py-1.5 text-sm font-medium text-accent hover:underline">
+              <BookOpenCheck size={15} /> Why this task?
+            </button>
+          )}
           {fields.map((p) => (
             <Row
               key={p.id}

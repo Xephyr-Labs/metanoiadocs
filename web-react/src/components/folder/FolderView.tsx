@@ -21,7 +21,7 @@ import { DocIcon } from '../ui/DocIcon';
 import { EmptyState } from '../ui/EmptyState';
 import { IconButton } from '../ui/IconButton';
 import { Menu, type MenuItem } from '../ui/Menu';
-import { Pager, usePaged } from '../ui/Pager';
+import { PAGE_SIZE, Pager, usePaged } from '../ui/Pager';
 
 /** "4 folders · 12 pages", with the halves that are zero left out entirely. */
 function countLine(folders: number, pages: number): string {
@@ -102,7 +102,7 @@ export function FolderView() {
   // folder defensively. Subfolders are not paged: there are few, and they
   // are how a reader gets somewhere smaller.
   const pages = (folder?.documentIds ?? []).map((pid) => ws.pages[pid]).filter(Boolean);
-  const paged = usePaged(pages, id);
+  const paged = usePaged(pages, id, PAGE_SIZE, true);
 
   useEffect(() => {
     if (!copied) return;
@@ -135,7 +135,7 @@ export function FolderView() {
   };
 
   return (
-    <div ref={scroller} className="scrollarea h-full overflow-y-auto bg-canvas">
+    <div data-view-scroll ref={scroller} className="scrollarea h-full overflow-y-auto bg-canvas">
       <motion.div
         key={folder.id}
         initial={{ opacity: 0, y: 6 }}

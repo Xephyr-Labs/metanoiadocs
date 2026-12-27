@@ -72,7 +72,7 @@ import { registerViewRoutes } from './views.js';
 import { registerChartRoutes } from './chart.js';
 import { registerDocPropRoutes } from './doc-props.js';
 import { registerHomeRoutes } from './home.js';
-import { markStale, markStaleBy, registerVerifyRoutes, startVerifyReviews, verifyView, VERIFY_COLUMNS, VERIFY_JOINS } from './verify.js';
+import { markStale, markStaleBy, registerVerifyRoutes, startVerifyReviews, verifyView, verifyState, VERIFY_COLUMNS, VERIFY_JOINS } from './verify.js';
 import { registerPushRoutes, sendPush } from './push.js';
 import { linkFor } from './push-rules.js';
 import { registerFolderRoutes, visibleFolder } from './folders-routes.js';
@@ -83,6 +83,7 @@ import { registerWebhookRoutes, emit, startWebhookWorker } from './webhooks.js';
 import { registerDriveRoutes, startDriveSync } from './drive.js';
 import { registerGuestCommentRoutes, shareAccess } from './guest-comments.js';
 import { commentAnchors } from './text-match.js';
+import { registerDecisionRoutes } from './decisions.js';
 import { registerAgentRoutes, enqueueRun } from './agent-runs.js';
 import { registerAutomationRoutes, startAutomationSweeper } from './automations.js';
 import { registerFormRoutes } from './forms.js';
@@ -961,10 +962,10 @@ const IMAGE_MIME = {
 
 // Files pulled out of a .docx or an archive go into the same blob table the
 // editor uses, keyed by content hash so a document that repeats a logo stores it once.
-async function saveBlob(bytes, filename) {
+async function saveBlob(bytes, filename, client = pool) {
   const key = crypto.createHash('sha256').update(bytes).digest('hex');
   const ext = (/\.[^.]+$/.exec(filename || '')?.[0] || '').toLowerCase();
-  await pool.query(
+  await client.query(
     `INSERT INTO blobs (key, mime, data) VALUES ($1, $2, $3) ON CONFLICT (key) DO NOTHING`,
     [key, IMAGE_MIME[ext] || 'application/octet-stream', bytes]
   );
@@ -2626,12 +2627,13 @@ app.get('/api/search', requireUser, wrap(async (req, res) => {
   const { rows: vrows } = await pool.query(
     'SELECT id, verified_by, verified_at, verify_every, verify_stale_at FROM docs WHERE id = ANY($1) AND verified_at IS NOT NULL',
     [fused.filter((r) => r.kind === 'doc').map((r) => r.id)]);
-  const verifiedIds = new Set(vrows.filter((r) => verifyView(r).state === 'verified').map((r) => r.id));
+  const verification = new Map(vrows.map(r => [r.id, verifyState(r)]));
   // Joined spaces first; the drive belongs to the whole workspace, so it
   // counts as joined.
   const hits = fused.map((r) => (r.kind === 'drive' ? { ...r, inJoinedSpace: true } : {
     kind: 'doc', id: r.id, title: r.title, snippet: r.snippet, space_id: r.space_id, inJoinedSpace: joined.has(r.space_id),
-    ...(verifiedIds.has(r.id) ? { verified: true } : {}),
+    verification: verification.get(r.id) ?? { state: 'unverified' },
+    ...(verification.get(r.id)?.state === 'verified' ? { verified: true } : {}),
   }));
   const docs = [...hits.filter((r) => r.inJoinedSpace), ...hits.filter((r) => !r.inJoinedSpace)];
 
@@ -2687,7 +2689,25 @@ app.get('/api/search', requireUser, wrap(async (req, res) => {
 
   // A query that names a task answers with that task first; anything else is a
   // search for words, and words live in pages.
-  res.json(named ? [...tasks, ...docs] : [...docs, ...tasks]);
+  const hitsInOrder = named ? [...tasks, ...docs] : [...docs, ...tasks];
+  if (req.query.decisions === '1') {
+    const {rows: rules} = await pool.query(`
+      SELECT r.id,r.revision,r.project_id AS "projectId",r.task_id AS "taskId",
+             p.name AS title, r.active->>'current' AS snippet,
+             r.exceptions <> '{}'::jsonb AS has_exceptions
+        FROM project_decisions r JOIN projects p ON p.id=r.project_id
+        LEFT JOIN tasks t ON t.id=r.task_id AND t.project_id=r.project_id
+       WHERE r.retired_at IS NULL AND p.archived_at IS NULL
+         AND ($2::text IS NULL OR p.space_id=$2)
+         AND (r.task_id IS NULL OR (t.id IS NOT NULL AND t.deleted_at IS NULL))
+         AND to_tsvector('simple',concat_ws(' ',p.name,t.title,r.active->>'current',
+           r.active->>'previous',r.active->>'rationale')) @@ plainto_tsquery('simple',$1)
+       ORDER BY r.changed_at DESC LIMIT 6`, [q,spaceId]);
+    for (const rule of rules) hitsInOrder.push({ ...rule, kind:'decision',
+      snippet: (rule.taskId ? 'Task '+rule.taskId : 'Project') +
+        (rule.has_exceptions ? ' (check task exceptions)' : '') + ' — ' + rule.snippet });
+  }
+  res.json(hitsInOrder);
 }));
 
 // Everything the Intelligence rail needs, in one round-trip. All access-scoped.
@@ -2970,21 +2990,21 @@ app.delete('/api/blob/:key', requireUser, requireAdmin, needsPerson, async (req,
 // A template is the team's shared starting point, so anyone who can open one
 // may also edit it (Sajjad, 7 Oct 2026). Owner stays owner; nobody gains
 // access to a template they could not already see.
-async function grantOn(docId, userId) {
-  const role = await pageGrant(docId, userId);
+async function grantOn(docId, userId, db = pool) {
+  const role = await pageGrant(docId, userId, db);
   if (!role || canEdit(role)) return role;
-  const t = await pool.query('SELECT is_template FROM docs WHERE id = $1 AND deleted_at IS NULL', [docId]);
+  const t = await db.query('SELECT is_template FROM docs WHERE id = $1 AND deleted_at IS NULL', [docId]);
   return t.rows[0]?.is_template ? 'editor' : role;
 }
 
 /** The page's own grant, before the template rule above. */
-async function pageGrant(docId, userId) {
-  const g = await pool.query('SELECT role FROM doc_access WHERE doc_id = $1 AND user_id = $2', [docId, userId]);
+async function pageGrant(docId, userId, db = pool) {
+  const g = await db.query('SELECT role FROM doc_access WHERE doc_id = $1 AND user_id = $2', [docId, userId]);
   if (g.rows[0]) return g.rows[0].role;
   // Team-visible docs are accessible to any signed-in workspace member without an
   // explicit grant, with the role the owner set for the team (editor unless
   // changed). Owners still hold an 'owner' doc_access row.
-  const t = await pool.query(
+  const t = await db.query(
     "SELECT team_role FROM docs WHERE id = $1 AND visibility = 'team' AND deleted_at IS NULL",
     [docId]
   );
@@ -3786,7 +3806,8 @@ registerCsvRoutes(app, {
 });
 // Deliveries are rows now, so something has to drain them.
 startWebhookWorker();
-registerAgentRoutes(app, { requireUser, wrap, createDocRow });
+registerDecisionRoutes(app, { requireUser, wrap, needsPerson, grantOn, canEdit, getHocuspocus: () => hocuspocus });
+registerAgentRoutes(app, { requireUser, wrap, createDocRow, grantOn });
 registerAutomationRoutes(app, { requireUser, wrap });
 // Workspace agents (workspace-agents.js). Built before the routes that use it
 // (Ask AI's /skill); the sync server it watches is reached per call.

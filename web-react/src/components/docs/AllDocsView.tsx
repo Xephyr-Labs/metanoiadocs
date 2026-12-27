@@ -4,7 +4,7 @@
  * states: default · row hover · row focus · searching · no matches ·
  *         empty workspace · filtered to unfiled · sorted
  */
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, FileText, FolderOpen, HardDrive, MoreHorizontal, Search, Tag as TagIcon, Trash2 } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { folderChain } from '../../lib/folderPath';
@@ -18,7 +18,7 @@ import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
 import { pickImportFiles } from '../../lib/docFiles';
 import { Menu } from '../ui/Menu';
-import { Pager, usePaged } from '../ui/Pager';
+import { PAGE_SIZE, Pager, usePaged } from '../ui/Pager';
 import { PageIcon } from '../ui/PageIcon';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { SpaceChip } from '../spaces/SpaceChip';
@@ -50,12 +50,17 @@ const listable = (p: Page) => p.kind !== 'task';
  */
 export function AllDocsView() {
   const ws = useWorkspace();
-  const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<Sort>('updated');
-  const [scope, setScope] = useState<Scope>('all');
+  const saved = history.state?.docs;
+  const [query, setQuery] = useState<string>(saved?.query ?? '');
+  const [sort, setSort] = useState<Sort>(saved?.sort ?? 'updated');
+  const [scope, setScope] = useState<Scope>(saved?.scope ?? 'all');
   // Follows the space you are in until you pick another.
-  const [pick, setSpaces] = useState<SpaceFilter | null>(null);
+  const [pick, setSpaces] = useState<SpaceFilter | null>(saved?.pick ?? null);
   const spaces = pick ?? (ws.currentSpaceId || 'joined');
+
+  useEffect(() => {
+    history.replaceState({ ...history.state, docs: { query, sort, scope, pick } }, '');
+  }, [query, sort, scope, pick]);
 
   const total = useMemo(() => Object.values(ws.pages).filter(listable).length, [ws.pages]);
   const unfiled = useMemo(
@@ -90,12 +95,12 @@ export function AllDocsView() {
   }, [ws.pages, ws.folders, ws.spaces, ws.currentSpaceId, query, sort, scope, spaces]);
 
   const scroller = useRef<HTMLDivElement>(null);
-  const paged = usePaged(rows, `${query}|${sort}|${scope}|${spaces}`);
+  const paged = usePaged(rows, `${query}|${sort}|${scope}|${spaces}`, PAGE_SIZE, true);
 
   return (
-    <div ref={scroller} className="scrollarea h-full overflow-y-auto bg-canvas">
+    <div data-view-scroll ref={scroller} className="scrollarea h-full overflow-y-auto bg-canvas">
       <div className={pageFrame}>
-        <header className="mb-5 flex items-start justify-between gap-3">
+        <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className={pageTitle}>
               All documents
@@ -119,7 +124,7 @@ export function AllDocsView() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter by name or tag…"
               aria-label="Filter documents"
-              className="h-8 w-full rounded-md bg-surface pl-8 pr-2.5 text-sm text-ink outline-none ring-1 ring-inset ring-line placeholder:text-faint focus:ring-2 focus:ring-accent"
+              className="h-8 w-full rounded-md bg-surface pl-8 pr-2.5 text-sm max-md:h-11 max-md:text-base text-ink outline-none ring-1 ring-inset ring-line placeholder:text-faint focus:ring-2 focus:ring-accent"
             />
           </label>
           <SpaceChip value={spaces} onChange={setSpaces} />

@@ -49,7 +49,7 @@ export function WorkflowsPage() {
   }, [ws.projects, revision]);
   const rules = groups?.flatMap(g => g.rules) ?? [];
   const active = rules.filter(r => r.active).length;
-  return <div className="scrollarea h-full overflow-y-auto bg-canvas"><main className={pageFrame}>
+  return <div data-view-scroll className="scrollarea h-full overflow-y-auto bg-canvas"><main className={pageFrame}>
     <header className="mb-6"><h1 className={pageTitle}>Workflows</h1><p className="mt-0.5 max-w-prose text-sm leading-relaxed text-muted">Start connected projects and see the automations your team has set up.</p></header>
     <WorkflowStarter />
     <section aria-label="Existing automations">

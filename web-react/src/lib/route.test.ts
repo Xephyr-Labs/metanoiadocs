@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { APP_PATHS, dbPath, parseRoute, taskLinkTarget } from './route';
+import { dismissPhoneDialog, finishPhoneDismissal, readSection, showDoc, APP_PATHS, dbPath, parseRoute, taskLinkTarget } from './route';
 
 const answers = (path: string) => APP_PATHS.some((re) => re.test(path));
 
@@ -127,5 +127,35 @@ describe('task links inside a page', () => {
     expect(taskLinkTarget('/db/p1')).toBeNull();
     expect(taskLinkTarget('https://elsewhere.example/db/p1?task=t9')).toBeNull();
     expect(taskLinkTarget('/d/doc1')).toBeNull();
+  });
+});
+
+describe('workspace history', () => {
+  afterEach(() => {
+    finishPhoneDismissal(false);
+    vi.unstubAllGlobals();
+  });
+
+  it('only accepts known workspace sections at the root', () => {
+    vi.stubGlobal('location', { pathname: '/', search: '?view=projects' });
+    expect(readSection()).toBe('projects');
+    location.search = '?view=unknown';
+    expect(readSection()).toBeUndefined();
+    location.pathname = '/d/abc';
+    location.search = '?view=docs';
+    expect(readSection()).toBeUndefined();
+  });
+
+  it('waits for the sheet to close before writing an immediate create result', () => {
+    const pushState = vi.fn();
+    vi.stubGlobal('history', { back: vi.fn(), pushState, state: {phoneDialog: true} });
+    vi.stubGlobal('location', { pathname: '/' });
+    vi.stubGlobal('document', { querySelector: () => null });
+    dismissPhoneDialog();
+    showDoc('new-doc');
+    expect(pushState).not.toHaveBeenCalled();
+    history.state.phoneDialog = false;
+    finishPhoneDismissal(true);
+    expect(pushState).toHaveBeenCalledWith({docId: 'new-doc', workspaceBack: true}, '', '/d/new-doc');
   });
 });

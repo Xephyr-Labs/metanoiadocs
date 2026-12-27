@@ -1,4 +1,4 @@
-import { Archive, BadgeCheck, Bell, Bot, CalendarClock, CheckCircle2, Clock3, Inbox, ListChecks, Loader2, MessageSquare, TriangleAlert, X, type LucideIcon } from 'lucide-react';
+import { Archive, BadgeCheck, Bell, Bot, CalendarClock, CheckCircle2, Clock3, Inbox, ListChecks, Loader2, MoreHorizontal, MessageSquare, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { inboxShortcut, triageInbox } from '../../lib/inboxActions';
 import { tasksApi } from '../../lib/tasksApi';
@@ -15,6 +15,9 @@ import { focusSuggestion } from '../../editor/suggest/rail';
 import { useWorkspace } from '../../store/workspace';
 import { wantSettingsSection } from '../../lib/calendar';
 import { EmptyState } from '../ui/EmptyState';
+import * as Dropdown from '@radix-ui/react-dropdown-menu';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { PageHeader } from '../mobile/PageHeader';
 import { Modal, ModalBody } from '../ui/Modal';
 
 /** Per-browser, like the switch it offers: dismissing it here is not a decision
@@ -29,7 +32,7 @@ const DISMISSED = 'mn-notify-nudge-dismissed';
  * them, so for most people the feature simply did not exist. One line, above
  * the feed, dismissable, and gone for good once alerts are on.
  */
-function NotifyNudge() {
+function NotifyNudge({ phone }: { phone: boolean }) {
   const [show, setShow] = useState(() => {
     if (typeof Notification === 'undefined') return false;
     // Nothing to offer once it is already working, and never re-ask a browser
@@ -69,7 +72,7 @@ function NotifyNudge() {
     <div className="mb-1.5 flex flex-wrap items-center gap-2 rounded-md bg-accent-soft px-2.5 py-2">
       <Bell size={14} className="shrink-0 text-accent-strong" />
       <p className="min-w-0 flex-1 text-xs text-ink">
-        {pushSupported()
+        {phone ? 'Get alerts for new activity.' : pushSupported()
           ? 'Get told the moment something lands here, even with Metanoia closed.'
           : 'Get told the moment something lands here, without watching the tab.'}
       </p>
@@ -77,7 +80,7 @@ function NotifyNudge() {
         type="button"
         onClick={turnOn}
         disabled={busy}
-        className="h-6 shrink-0 rounded bg-accent-fill px-2 text-2xs font-medium text-white transition-colors hover:bg-accent-fill-hover active:bg-accent-fill-active disabled:opacity-60"
+        className="h-10 md:h-6 shrink-0 rounded-md bg-accent-fill px-2 text-2xs font-medium text-white transition-colors hover:bg-accent-fill-hover active:bg-accent-fill-active disabled:opacity-60"
       >
         {busy ? 'Asking…' : 'Turn on alerts'}
       </button>
@@ -85,7 +88,7 @@ function NotifyNudge() {
         type="button"
         aria-label="Not now"
         onClick={dismiss}
-        className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-faint transition-colors hover:bg-hover hover:text-ink"
+        className="flex h-10 w-10 md:h-5 md:w-5 shrink-0 items-center justify-center rounded text-faint transition-colors hover:bg-hover hover:text-ink"
       >
         <X size={12} />
       </button>
@@ -143,7 +146,11 @@ export function InboxDialog() {
   const listRef = useRef<HTMLDivElement>(null);
   const cursorRef = useRef<string | undefined>(undefined);
   const sessionRef = useRef(0);
-  const [items, setItems] = useState<InboxRow[] | null>(null);
+  const phone = useMediaQuery('(max-width: 767px)');
+  const [filter, setFilter] = useState<'All' | 'Mentions' | 'Tasks'>('All');
+  const [feed, setItems] = useState<InboxRow[] | null>(null);
+  const items = !phone || filter === 'All' ? feed : feed?.filter(it =>
+    filter === 'Mentions' ? it.kind === 'mention' : !!it.task_id || ['assigned', 'due_soon', 'due_today', 'overdue'].includes(it.kind)) ?? null;
   // A full page means there may be older rows; the feed used to stop at 50.
   const [more, setMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -152,6 +159,7 @@ export function InboxDialog() {
     const session = ++sessionRef.current;
     if (!ws.inboxOpen) return;
     let alive = true;
+    setFilter('All');
     setItems(null);
     cursorRef.current = undefined;
     setLoadingMore(false);
@@ -270,35 +278,82 @@ export function InboxDialog() {
     } catch { if (sessionRef.current === session) setError('Could not undo. Try again.'); }
     finally { if (sessionRef.current === session) setBusy(null); }
   };
-  const actions = (it: InboxRow) => <>
-    <div className="mn-inbox-actions" aria-label="Notification actions">
-      {it.task_id && <button type="button" disabled={!!busy} onClick={() => act(it, 'complete')} aria-label="Mark task done" title="Mark task done"><CheckCircle2 size={16} /></button>}
-      {it.comment_id && ['mention', 'comment', 'reply', 'reply_to_you'].includes(it.kind) && (it.task_id || it.doc_id) && <button type="button" disabled={!!busy} onClick={() => { setReplyTo(replyTo === it.id ? null : it.id); setReply(''); }} aria-label="Reply" title="Reply"><MessageSquare size={16} /></button>}
-      <button type="button" disabled={!!busy} onClick={() => act(it, 'archive')} aria-label="Archive" title="Archive"><Archive size={16} /></button>
-      <button type="button" disabled={!!busy} onClick={() => act(it, 'snooze')} aria-label="Snooze one day" title="Snooze one day"><Clock3 size={16} /></button>
-      {busy === it.id && <Loader2 size={14} className="animate-spin text-muted" aria-label="Saving" />}
-    </div>
+  const actions = (it: InboxRow) => {
+    const choices = [
+      ...(it.task_id ? [{ label: 'Mark task done', icon: CheckCircle2, run: () => act(it, 'complete') }] : []),
+      ...(it.comment_id && ['mention', 'comment', 'reply', 'reply_to_you'].includes(it.kind) && (it.task_id || it.doc_id)
+        ? [{ label: replyTo === it.id ? 'Cancel reply' : 'Reply', icon: MessageSquare, run: () => {
+            setReplyTo(replyTo === it.id ? null : it.id); setReply('');
+          } }] : []),
+      { label: 'Archive', icon: Archive, run: () => act(it, 'archive') },
+      { label: 'Snooze one day', icon: Clock3, run: () => act(it, 'snooze') },
+    ];
+    const spinner = <Loader2 size={16} className="animate-spin text-muted" aria-label="Saving" />;
+    return <>
+    {phone ? (
+      <Dropdown.Root>
+        <Dropdown.Trigger aria-label="Notification actions" disabled={!!busy}
+          className="absolute right-0 top-1 flex h-11 w-11 items-center justify-center rounded-full text-muted active:bg-hover data-[state=open]:bg-surface">
+          {busy === it.id ? spinner : <MoreHorizontal size={20} />}
+        </Dropdown.Trigger>
+        <Dropdown.Portal>
+          <Dropdown.Content sideOffset={2} align="end" collisionPadding={12}
+            className="z-50 w-52 rounded-xl border border-line bg-canvas p-1 shadow-pop"
+            onCloseAutoFocus={event => {
+              if (listRef.current?.querySelector('textarea')) event.preventDefault();
+            }}>
+            {choices.map(({label, icon: Icon, run}) => (
+              <Dropdown.Item key={label} onSelect={run}
+                className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-ink outline-none data-[highlighted]:bg-hover">
+                <Icon size={17} className="text-muted" />{label}
+              </Dropdown.Item>
+            ))}
+          </Dropdown.Content>
+        </Dropdown.Portal>
+      </Dropdown.Root>
+    ) : <div className="mn-inbox-actions" aria-label="Notification actions">
+      {choices.map(({label, icon: Icon, run}) => (
+        <button key={label} type="button" disabled={!!busy} onClick={run} aria-label={label} title={label}><Icon size={16} /></button>
+      ))}
+      {busy === it.id && spinner}
+    </div>}
     {replyTo === it.id && <form className="mx-3 mb-3 flex gap-2" onSubmit={e => { e.preventDefault(); void act(it, 'reply'); }}>
       <textarea autoFocus aria-label="Reply to comment" maxLength={4000} value={reply} onChange={e => setReply(e.target.value)} className="min-h-20 min-w-0 flex-1 rounded-md border border-line bg-canvas p-2 text-sm text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent" />
       <button type="submit" disabled={!!busy || !reply.trim()} className={actionClass}>Send reply</button>
     </form>}
   </>;
-
+  };
 
   return (
     <Modal
       open={ws.inboxOpen}
       onOpenChange={ws.setInboxOpen}
+      mobilePage
+      bare={phone}
       placement="top"
       focusPanel
       width={680}
       className="mn-inbox max-h-[82dvh]"
       title={<><Inbox size={16} className="text-muted" /> Inbox</>}
     >
-      <ModalBody>
-        <NotifyNudge />
+      {phone && <>
+        <PageHeader title="Inbox" onClose={() => ws.setInboxOpen(false)} />
+        <div role="group" aria-label="Filter inbox" className="flex shrink-0 gap-5 border-b border-line px-5">
+          {(['All','Mentions','Tasks'] as const).map(name => (
+            <button type="button" key={name} aria-pressed={name === filter}
+              className={cn('min-h-11 min-w-11 border-b-2 text-sm font-medium',
+                name === filter ? 'border-accent text-accent-strong' : 'border-transparent text-muted')}
+              onClick={() => {
+                setFilter(name); setActive(0);
+                listRef.current?.parentElement?.scrollTo(0,0);
+              }}>{name}</button>
+          ))}
+        </div>
+      </>}
+      <ModalBody className="max-md:overscroll-contain max-md:px-3">
+        <NotifyNudge phone={phone} />
         {/* px-2: the rows below inset their avatar 8px, and this line sat out of their column. */}
-        <p className="mb-4 flex flex-wrap justify-between gap-2 px-2 text-xs text-muted">Act here and keep your place. <span className="hidden sm:inline">J / K to move · Enter to open</span></p>
+        <p className="mb-4 hidden md:flex flex-wrap justify-between gap-2 px-2 text-xs text-muted">Act here and keep your place. <span className="hidden sm:inline">J / K to move · Enter to open</span></p>
         {error && <p role="alert" className="mb-2 rounded-md bg-danger-soft p-2 text-sm text-danger-strong">{error}</p>}
         {undo && <div role="status" className="mb-2 flex items-center justify-between gap-2 rounded-md bg-accent-soft p-2 text-xs text-ink"><span>Item moved out of your inbox.{undo.task_id ? ' Task changes remain saved.' : ''}</span><button type="button" disabled={!!busy} onClick={restore} className={actionClass}>Undo</button></div>}
         <div ref={listRef} onKeyDown={e => {
@@ -313,7 +368,10 @@ export function InboxDialog() {
         {items === null && error ? null : items === null ? (
           <div role="status" aria-label="Loading inbox" className="flex justify-center py-10"><Loader2 size={18} className="animate-spin text-faint" /></div>
         ) : items.length === 0 ? (
-          <EmptyState icon={Inbox} title={more ? "This page is clear" : "You're all caught up"} hint="@-mentions, comments on your pages, tasks assigned to you and your daily task summary show up here." />
+          phone && filter !== 'All'
+            ? <EmptyState icon={Inbox} title={filter === 'Mentions' ? 'No mentions' : 'No task notifications'}
+                hint={more ? 'Show older notifications to keep looking.' : undefined} />
+            : <EmptyState icon={Inbox} title={more ? "This page is clear" : "You're all caught up"} hint="@-mentions, comments on your pages, tasks assigned to you and your daily task summary show up here." />
         ) : (
           items.map((it, index) => {
             const unread = !it.read_at;
@@ -321,7 +379,7 @@ export function InboxDialog() {
             if (sys) {
               const Icon = sys.icon;
               return (
-                <div key={it.id} className={cn("mn-inbox-item rounded-lg", active === index && "bg-accent-soft")}><button data-inbox-open data-inbox-index={index} onFocus={() => setActive(index)} onClick={() => open(it)} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent flex w-full items-start gap-2.5 rounded-md px-2 py-2.5 text-left transition-colors hover:bg-accent-soft">
+                <div key={it.id} className={cn("mn-inbox-item rounded-lg", !phone && active === index && "bg-accent-soft")}><button data-inbox-open data-inbox-index={index} onFocus={() => setActive(index)} onClick={() => open(it)} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent flex w-full items-start gap-2.5 rounded-md px-2 py-2.5 text-left transition-colors hover:bg-accent-soft">
                   <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface">
                     <Icon size={14} className={sys.tone} />
                     {unread && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-canvas bg-accent" />}
@@ -340,7 +398,7 @@ export function InboxDialog() {
             // in the third person to do it reads like a stranger wrote it.
             const self = !!it.actor_id && it.actor_id === auth.user?.id;
             return (
-              <div key={it.id} className={cn("mn-inbox-item rounded-lg", active === index && "bg-accent-soft")}><button data-inbox-open data-inbox-index={index} onFocus={() => setActive(index)} onClick={() => open(it)} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent flex w-full items-start gap-2.5 rounded-md px-2 py-2.5 text-left transition-colors hover:bg-accent-soft">
+              <div key={it.id} className={cn("mn-inbox-item rounded-lg", !phone && active === index && "bg-accent-soft")}><button data-inbox-open data-inbox-index={index} onFocus={() => setActive(index)} onClick={() => open(it)} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent flex w-full items-start gap-2.5 rounded-md px-2 py-2.5 text-left transition-colors hover:bg-accent-soft">
                 <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-2xs font-semibold text-white" style={{ background: a.color }}>
                   {a.initials}
                   {unread && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-canvas bg-accent" />}
@@ -377,7 +435,7 @@ export function InboxDialog() {
             type="button"
             onClick={loadOlder}
             disabled={loadingMore}
-            className="mt-1 flex h-8 w-full items-center justify-center gap-1.5 rounded-md text-xs font-medium text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-60"
+            className="mt-1 flex h-11 md:h-8 w-full items-center justify-center gap-1.5 rounded-md text-xs font-medium text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-60"
           >
             {loadingMore && <Loader2 size={12} className="animate-spin" />}
             Show older
@@ -389,4 +447,4 @@ export function InboxDialog() {
   );
 }
 
-const actionClass = 'min-h-8 rounded px-2 text-xs font-medium text-muted hover:bg-hover hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50';
+const actionClass = 'min-h-11 md:min-h-8 rounded px-2 text-xs font-medium text-muted hover:bg-hover hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50';
