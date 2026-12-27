@@ -182,7 +182,8 @@ try {
   await page.getByRole('button', { name: /Start a workflow/ }).click();
   await page.getByRole('region', { name: 'Start a workflow' }).getByText('Content calendar', { exact: true }).click();
   assert.ok(await page.getByRole('radio', { name: 'Content calendar' }).isChecked());
-  await page.getByRole('button', { name: 'Import', exact: true }).first().click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Create' }).getByRole('button', { name: 'Import…', exact: true }).click();
   await page.getByRole('button', { name: /^Notion/ }).waitFor();
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
   console.log('PASS mobile templates and import sheet');
