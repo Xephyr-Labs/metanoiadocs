@@ -28,7 +28,7 @@ import type { EditorMode, Folder, Page, PageId, Tag, Verification } from '../lib
 export type RightTab = 'intel' | 'comments' | 'outline' | 'details' | 'ai';
 
 /** Which surface fills the main column. Cheaper than a router for five screens. */
-export type View = 'home' | 'doc' | 'project' | 'folder' | 'projects' | 'tasks' | 'docs' | 'space' | 'calendar' | 'drive' | 'workflows';
+export type View = 'home' | 'doc' | 'project' | 'folder' | 'projects' | 'tasks' | 'docs' | 'space' | 'calendar' | 'drive' | 'workflows' | 'notes' | 'knowledge';
 /** Where '/' leads. Inside a chat's side panel people come for a document, so it is the list of them. */
 const START_VIEW: View = window.self !== window.top ? 'docs' : 'home';
 
@@ -149,8 +149,9 @@ interface WorkspaceState {
    *  over whatever you were doing and dismissed. */
   shortcutsOpen: boolean;
   /** The one-line capture box, opened with `n` over whatever is on screen. */
-  personalTool: 'notes' | 'map' | null;
-  setPersonalTool: (tool: 'notes' | 'map' | null) => void;
+  openPersonal: (view: 'notes' | 'knowledge', projectId?: string) => void;
+  quickNote: boolean;
+  setQuickNote: (open: boolean) => void;
   splitId: string | null;
   setSplitId: (id: string | null) => void;
   captureOpen: boolean;
@@ -379,7 +380,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [trashOpen, setTrashOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [personalTool, setPersonalTool] = useState<'notes' | 'map' | null>(null);
+  const [quickNote, setQuickNote] = useState(false);
+  const openPersonal = useCallback((section: 'notes' | 'knowledge', projectId?: string) => {
+    setView(section);
+    setMobileDrawer(false);
+    showSection(section);
+    if (projectId) history.replaceState(history.state, '', '/?view=knowledge&project=' + encodeURIComponent(projectId));
+  }, []);
   const [splitId, setSplitId] = useState<string | null>(null);
   useEffect(() => setSplitId(null), [currentId, view]);
   const [captureOpen, setCaptureOpen] = useState(false);
@@ -1441,7 +1448,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       historyDocId, openHistory, closeHistory,
       view, activeProjectId, activeFolderId, openHome, openTasks, openProjects, openAllDocs, openCalendar, openWorkflows, openDrive, openProject, createTaskIn, pendingTaskId, clearPendingTask, pendingViewId: activeViewId, clearPendingView, openFolder, activeSpaceId, openSpace, projects, refreshProjects, spaces, refreshSpaces, moveToSpace, joinSpace, leaveSpace, createSpace, spaceTrees, currentSpaceId, switchSpace,
       sidebarCollapsed, sidebarWidth, mobileDrawerOpen, rightPanel, paletteOpen, shareOpen,
-      settingsOpen, trashOpen, inboxOpen, shortcutsOpen, captureOpen, personalTool, setPersonalTool, splitId, setSplitId, mode, fullWidth, theme,
+      settingsOpen, trashOpen, inboxOpen, shortcutsOpen, captureOpen, openPersonal, quickNote, setQuickNote, splitId, setSplitId, mode, fullWidth, theme,
       refresh, select, toggleExpand, setNoteColor, toggleFavorite, toggleLove, setVerification, toggleFolderFavorite, setVisibility, rename, applyTitleFromEditor,
       createPage, createDesign, movePage, createChildPage, reorderPage, linkPage, reorderFolder, moveFolder, createFolder, renameFolder, setFolderColor, setIcon, toggleFolder, deleteFolder, createFromTemplate, docTemplates, createFromPage, setTemplate, importFiles, deletePage, restorePage,
       refreshTags, addTagToPage, removeTagFromPage, deleteTag, setTagFilter,
@@ -1457,7 +1464,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       historyDocId, openHistory, closeHistory,
       view, activeProjectId, activeFolderId, openHome, openTasks, openProjects, openAllDocs, openCalendar, openWorkflows, openDrive, openProject, createTaskIn, pendingTaskId, clearPendingTask, activeViewId, clearPendingView, openFolder, activeSpaceId, openSpace, projects, refreshProjects, spaces, refreshSpaces, moveToSpace, joinSpace, leaveSpace, createSpace, spaceTrees, currentSpaceId, switchSpace,
       sidebarCollapsed, sidebarWidth, mobileDrawerOpen, rightPanel, paletteOpen, shareOpen,
-      settingsOpen, trashOpen, inboxOpen, shortcutsOpen, captureOpen, personalTool, setPersonalTool, splitId, setSplitId, mode, fullWidth, theme,
+      settingsOpen, trashOpen, inboxOpen, shortcutsOpen, captureOpen, openPersonal, quickNote, setQuickNote, splitId, setSplitId, mode, fullWidth, theme,
       refresh, select, toggleExpand, setNoteColor, toggleFavorite, toggleLove, setVerification, toggleFolderFavorite, setVisibility, rename, applyTitleFromEditor,
       createPage, createDesign, movePage, createChildPage, reorderPage, linkPage, reorderFolder, moveFolder, createFolder, renameFolder, setFolderColor, setIcon, toggleFolder, deleteFolder, createFromTemplate, docTemplates, createFromPage, setTemplate, importFiles, deletePage, restorePage,
       refreshTags, addTagToPage, removeTagFromPage, deleteTag, toggleTheme, routeTick,

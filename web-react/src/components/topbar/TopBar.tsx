@@ -237,7 +237,7 @@ export function TopBar() {
             if (parent) showDoc(parent.id, { replace: true });
             else if (folderId) showFolder(folderId, { replace: true });
             else if (ws.view === 'project') showSection('tasks', true);
-            else if (['calendar', 'workflows', 'space'].includes(ws.view)) showSection('home', true);
+            else if (['calendar', 'workflows', 'space', 'notes', 'knowledge'].includes(ws.view)) showSection('home', true);
             else showSection('docs', true);
             window.dispatchEvent(new PopStateEvent('popstate'));
           }}
@@ -342,6 +342,8 @@ export function TopBar() {
           <Crumb current>Calendar</Crumb>
         ) : ws.view === 'drive' ? (
           <Crumb current>Drive</Crumb>
+        ) : ws.view === 'notes' || ws.view === 'knowledge' ? (
+          <Crumb current>{ws.view === 'notes' ? 'Notes' : 'Knowledge'}</Crumb>
         ) : ws.view === 'workflows' ? (
           <Crumb current>Workflows</Crumb>
         ) : ws.view === 'home' ? (
