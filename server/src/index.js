@@ -51,6 +51,7 @@ import { registerCalendarWriteRoutes } from './calendar-write.js';
 import { registerMeetingNotesRoutes } from './meeting-notes.js';
 import { registerMeetingTaskRoutes } from './meeting-tasks.js';
 import { aiCompleter } from './ai-complete.js';
+import { registerKnowledge } from './knowledge.js';
 import { ensureTaskPage } from './task-writes.js';
 import { registerDocOpenRoutes } from './doc-opens.js';
 import { applyTextSuggestion, docFromState, draftName, pageStateFrom, parseDraftName, registerSuggestionRoutes } from './suggestions.js';
@@ -3827,6 +3828,7 @@ registerCsvRoutes(app, {
 });
 // Deliveries are rows now, so something has to drain them.
 startWebhookWorker();
+registerKnowledge(app, { pool, requireUser, needsPerson, wrap, complete: aiCompleter(getSetting) });
 registerDecisionRoutes(app, { requireUser, wrap, needsPerson, grantOn, canEdit, getHocuspocus: () => hocuspocus });
 registerAgentRoutes(app, { requireUser, wrap, createDocRow, grantOn });
 registerAutomationRoutes(app, { requireUser, wrap });

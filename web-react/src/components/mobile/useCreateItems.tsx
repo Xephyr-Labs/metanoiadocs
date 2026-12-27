@@ -1,4 +1,4 @@
-import { FileText, Shapes, LayoutTemplate, Upload, CheckSquare } from 'lucide-react';
+import { StickyNote, FileText, Shapes, LayoutTemplate, Upload, CheckSquare } from 'lucide-react';
 import { useWorkspace } from '../../store/workspace';
 import { spaceOf } from '../../lib/spaceTree';
 import type { MenuItem } from '../ui/Menu';
@@ -29,6 +29,10 @@ export function useCreateItems() {
     { icon: FileText, label: 'Page', onSelect: () => { void ws.createPage(null); } },
     ...(ws.projects.some(p => p.mode !== 'data')
       ? [{ icon: CheckSquare, label: 'Task', onSelect: () => ws.setCaptureOpen(true) }] : []),
+    { icon: StickyNote, label: 'Quick note', onSelect: () => {
+      if (ws.view === 'notes') document.querySelector<HTMLTextAreaElement>('[aria-label="Quick note"]')?.focus();
+      else ws.setQuickNote(true);
+    } },
     { icon: Shapes, label: 'Design', onSelect: () => { void ws.createDesign(); } },
     { icon: LayoutTemplate, label: 'From a template', items: fromTemplate },
     {

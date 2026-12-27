@@ -21,7 +21,7 @@ export function useGlobalHotkeys() {
       sidebar: () => ws.setSidebarCollapsed(!ws.sidebarCollapsed),
       theme: ws.toggleTheme,
       shortcuts: () => ws.setShortcutsOpen(true),
-      notes: () => ws.setPersonalTool('notes'),
+      notes: () => ws.setQuickNote(true),
       capture: () => ws.setCaptureOpen(true),
       home: ws.openHome,
       tasks: ws.openTasks,

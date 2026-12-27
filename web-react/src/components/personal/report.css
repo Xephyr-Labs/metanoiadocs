@@ -1,0 +1,39 @@
+.knowledge-report { container-type: inline-size; }
+
+@container (min-width: 46rem) {
+  .knowledge-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@container (max-width: 38rem) {
+  .knowledge-views {
+    justify-content: center;
+    column-gap: 0;
+    row-gap: .25rem;
+    padding-bottom: .5rem;
+  }
+  .knowledge-views button {
+    flex: 1 0 25%;
+    border: 0;
+    border-radius: .5rem;
+    min-height: 44px;
+    padding: .5rem .25rem;
+  }
+  .knowledge-views button[aria-pressed="true"] {
+    background: var(--selected);
+    color: var(--accent-strong);
+  }
+}
+
+.knowledge-page label:focus-within:has(input[type="search"]),
+.knowledge-page input:not([type="checkbox"]):not([type="radio"]):focus-visible:not(label input[type="search"]),
+.knowledge-page textarea:focus-visible,
+.knowledge-page select:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+@media (max-width: 639px) {
+  .knowledge-page > div { padding: 1rem; }
+  .knowledge-report input[type="range"] { display: none; }
+  .knowledge-report [aria-pressed] { min-height: 40px; }
+}

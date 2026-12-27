@@ -9,7 +9,7 @@
  */
 import {
   ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, Clock, Database, FilePlus2, Files, HardDrive, History, Home, Inbox, ListTodo,
-  Keyboard, Loader2, Moon, PanelRight, PenLine, Search, Settings, Share2, Sparkles, Sun, Trash2, Upload, Workflow,
+  Network, StickyNote, Keyboard, Loader2, Moon, PanelRight, PenLine, Search, Settings, Share2, Sparkles, Sun, Trash2, Upload, Workflow,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '../../lib/cn';
@@ -107,6 +107,8 @@ export function CommandPalette() {
         run: ws.openAllDocs,
       },
       { kind: 'command', id: 'drive', title: 'Drive — files in the shared Google drive', icon: HardDrive, run: ws.openDrive },
+      { kind: 'command', id: 'notes', title: 'Notes', icon: StickyNote, run: () => ws.openPersonal('notes') },
+      { kind: 'command', id: 'knowledge', title: 'Knowledge — explore projects and documents', icon: Network, run: () => ws.openPersonal('knowledge') },
       { kind: 'command', id: 'workflows', title: 'Workflows — automations across your projects', icon: Workflow, run: ws.openWorkflows },
       { kind: 'command', id: 'share', title: 'Share current page', icon: Share2, run: () => ws.setShareOpen(true) },
       ...(ws.currentId

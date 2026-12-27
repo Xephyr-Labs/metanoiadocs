@@ -144,7 +144,7 @@ export function readRoute(): Route {
   return parseRoute(location.pathname, location.hash, location.search);
 }
 
-const sections = ['home', 'docs', 'tasks', 'projects', 'workflows', 'calendar', 'drive'] as const;
+const sections = ['home', 'docs', 'tasks', 'projects', 'workflows', 'calendar', 'drive', 'notes', 'knowledge'] as const;
 export type Section = typeof sections[number];
 
 export function readSection(): Section | undefined {

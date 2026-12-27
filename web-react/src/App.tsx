@@ -34,7 +34,7 @@ import { takeCalendarReturn } from './lib/calendar';
 import { toast } from './lib/toast';
 
 const Notes = lazy(() => import('./components/personal/Notes'));
-const KnowledgeMap = lazy(() => import('./components/personal/KnowledgeMap'));
+const Knowledge = lazy(() => import('./components/personal/Knowledge'));
 const SplitView = lazy(() => import('./components/personal/SplitView'));
 
 const ProjectView = lazy(() => import('./components/project/ProjectView').then(m => ({ default: m.ProjectView })));
@@ -136,6 +136,8 @@ export default function App() {
             <div className="min-w-0 flex-1">
               <Suspense fallback={<PageSkeleton />}>
               {ws.view === 'home' ? <Home />
+                : ws.view === 'notes' ? <Notes />
+                : ws.view === 'knowledge' ? <Knowledge key={ws.currentSpaceId} />
                 : ws.view === 'workflows' ? <WorkflowsPage />
                 : ws.view === 'docs' ? <AllDocsView />
                 : ws.view === 'drive' ? <DriveView />
@@ -171,8 +173,7 @@ export default function App() {
       <ImportSourceDialog />
       <QuickCapture />
       <Suspense fallback={null}>
-        {ws.personalTool === 'notes' && <Notes />}
-        {ws.personalTool === 'map' && <KnowledgeMap />}
+        {ws.quickNote && ws.view !== 'notes' && <Notes quick />}
       </Suspense>
       <TagView />
     </TooltipProvider>

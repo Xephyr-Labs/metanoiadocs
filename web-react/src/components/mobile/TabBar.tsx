@@ -51,7 +51,7 @@ export function TabBar({ onCreate }: { onCreate: () => void }) {
         Create
       </button>
       <Tab icon={<Inbox size={22} />} label="Inbox" badge={ws.unreadCount} active={ws.inboxOpen} onClick={() => ws.setInboxOpen(true)} />
-      <Tab icon={<Ellipsis size={22} />} label="More" active={ws.mobileDrawerOpen || ['calendar', 'workflows', 'space'].includes(ws.view)} onClick={() => ws.setMobileDrawer(true)} />
+      <Tab icon={<Ellipsis size={22} />} label="More" active={ws.mobileDrawerOpen || ['calendar', 'workflows', 'space', 'notes', 'knowledge'].includes(ws.view)} onClick={() => ws.setMobileDrawer(true)} />
     </nav>
   );
 }

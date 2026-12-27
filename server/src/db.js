@@ -1040,6 +1040,16 @@ export async function initSchema() {
     -- sidebar, search or All documents: a template is a real page people edit,
     -- and every list that would have to exclude it is a list that will one day
     -- forget to. It is marked, not hidden — the badge is the whole difference.
+    CREATE TABLE IF NOT EXISTS knowledge_maps (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      project_id TEXT,
+      page_ids TEXT[] NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS knowledge_maps_owner ON knowledge_maps(owner_id,space_id);
     ALTER TABLE docs ADD COLUMN IF NOT EXISTS note_color TEXT;
     ALTER TABLE docs ADD COLUMN IF NOT EXISTS is_note BOOLEAN NOT NULL DEFAULT false;
     ALTER TABLE docs ADD COLUMN IF NOT EXISTS is_template BOOLEAN NOT NULL DEFAULT false;

@@ -16,7 +16,7 @@ export function PhoneNavigation() {
   const [sheet, setSheet] = useState<'Create' | 'Templates'>('Create');
   const [open, setOpen] = useState(false);
   const [nested, setNested] = useState(false);
-  usePhoneBack(open || ws.mobileDrawerOpen || ws.inboxOpen || ws.settingsOpen || ws.trashOpen || ws.captureOpen || ws.paletteOpen);
+  usePhoneBack(open || ws.mobileDrawerOpen || ws.inboxOpen || ws.settingsOpen || ws.trashOpen || ws.captureOpen || ws.quickNote || ws.paletteOpen);
   const show = (name: typeof sheet) => {
     setNested(false);
     setSheet(name);

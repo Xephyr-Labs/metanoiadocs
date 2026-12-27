@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Check, CheckSquare, LayoutGrid, List, ListChecks, Lock, Search, Square, Star, StickyNote, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Trash2, Archive, ArchiveRestore, ArrowUpRight, Pin, Check, CheckSquare, LayoutGrid, List, ListChecks, Lock, Search, Square, Star, StickyNote, X } from 'lucide-react';
 import { docsApi } from '../../lib/docsApi';
 import { MOD_LABEL } from '../../lib/hotkeys';
 import { relativeTime } from '../../lib/time';
 import { toast } from '../../lib/toast';
 import { useAuth } from '../../store/auth';
 import { useWorkspace } from '../../store/workspace';
+import { pageFrame, pageTitle } from '../ui/styles';
+import { TagChips } from '../editor/TagChips';
+import { LazyEditor } from '../../editor/LazyEditor';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
@@ -14,7 +17,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { NoteColor, paperFor, papers } from './NoteColor';
 
 function Preview({ text }: { text: string }) {
-  return <span className="mt-1 line-clamp-4 whitespace-pre-wrap text-base text-muted">
+  return <span className="mt-1.5 line-clamp-6 max-w-full whitespace-pre-wrap text-base leading-relaxed text-muted">
     {text.split('\n').slice(0, 4).map((line, i) => {
       const item = line.match(/^\s*[-*] +(?:\[([ xX])\] +)?(.*)$/);
       if (!item) return <span key={i} className="block">{line}</span>;
@@ -39,15 +42,44 @@ function noteTitle(content: string) {
   return (prefix.replace(/\s+\S*$/, '') || prefix) + '…';
 }
 
-export default function Notes() {
+export default function Notes({ quick = false }: { quick?: boolean }) {
   const ws = useWorkspace();
   const { user } = useAuth();
   if (!user || !ws.currentSpaceId) return null;
   const key = 'mn-note:' + user.id + ':' + ws.currentSpaceId;
-  return <Notebook key={key} storageKey={key} />;
+  return <Notebook key={key} storageKey={key} quick={quick} />;
 }
 
-function Notebook({ storageKey }: { storageKey: string }) {
+function Notebook({ storageKey, quick }: { storageKey: string; quick: boolean }) {
+  const { user } = useAuth();
+  const boardKey = storageKey.replace('mn-note:', 'mn-board:');
+  const [board, setBoard] = useState<{ order: string[]; archived: string[] }>(() => {
+    try {
+      const prefs = JSON.parse(localStorage.getItem(boardKey) || 'null');
+      if (Array.isArray(prefs?.order) && Array.isArray(prefs?.archived)) return prefs;
+    } catch { /* Private browsing. */ }
+    return { order: [], archived: [] };
+  });
+  function arrange(update: Partial<typeof board>) {
+    const next = { ...board, ...update };
+    setBoard(next);
+    try { localStorage.setItem(boardKey, JSON.stringify(next)); } catch { toast('Layout will last for this session.'); }
+  }
+  const [archive, setArchive] = useState(false);
+  const [editing, setEditing] = useState<string>(() => quick ? '' : history.state?.noteEditor || '');
+  useEffect(() => {
+    if (quick) return;
+    const restore = () => setEditing(history.state?.noteEditor || '');
+    window.addEventListener('popstate', restore);
+    return () => window.removeEventListener('popstate', restore);
+  }, [quick]);
+  function closeEditor() {
+    if (history.state?.noteEditor) history.back();
+    setEditing('');
+  }
+  const [generation, setGeneration] = useState(0);
+  const drag = useRef('');
+
   const ws = useWorkspace();
   const phone = useMediaQuery('(max-width: 767px)');
   const [body, setBody] = useState(() => {
@@ -74,7 +106,17 @@ function Notebook({ storageKey }: { storageKey: string }) {
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = el.scrollHeight + 'px';
-  }, [body, phone]);
+  }, [body, phone, archive]);
+  useLayoutEffect(() => {
+    if (quick || !ws.quickNote) return;
+    if (archive || editing) {
+      setArchive(false);
+      closeEditor();
+      return;
+    }
+    input.current?.focus();
+    ws.setQuickNote(false);
+  }, [quick, ws.quickNote, ws.setQuickNote, archive, editing]);
   useEffect(() => {
     if (!saved) return;
     const timer = window.setTimeout(() => setSaved(''), 2600);
@@ -114,9 +156,10 @@ function Notebook({ storageKey }: { storageKey: string }) {
     } catch { /* Draft colors are optional when storage is blocked. */ }
   }, [hasDraft, color, storageKey]);
 
-  const filtered = notes.filter(p => (!favorites || p.favorite) &&
-    (p.title + ' ' + p.noteExcerpt).toLowerCase().includes(query.trim().toLowerCase()))
-    .sort((a, b) => Number(b.favorite) - Number(a.favorite) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  const order = new Map(board.order.map((id, index) => [id, index]));
+  const filtered = notes.filter(p => board.archived.includes(p.id) === archive && (!favorites || p.favorite) &&
+    (p.title + ' ' + p.noteExcerpt + ' ' + p.tags.map(t => t.name).join(' ')).toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => Number(b.favorite) - Number(a.favorite) || (order.get(a.id) ?? -1) - (order.get(b.id) ?? -1) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 
   async function save(close: boolean, openId?: string) {
     if (pending.current) return;
@@ -131,10 +174,11 @@ function Notebook({ storageKey }: { storageKey: string }) {
         write('');
         setDraftColor(null);
         setQuery('');
+        setArchive(false);
         setFavorites(false);
         await ws.refresh().catch(() => toast('Note saved. Reload to see it.'));
         setSaved(row.id);
-        if (close) toast('Private note saved');
+        if (close && quick) toast('Private note saved');
         else requestAnimationFrame(() => list.current?.querySelector('[data-new]')?.scrollIntoView({ block: 'nearest' }));
       } catch {
         input.current?.focus();
@@ -145,29 +189,15 @@ function Notebook({ storageKey }: { storageKey: string }) {
         setSaving(false);
       }
     }
-    if (close) ws.setPersonalTool(null);
+    if (quick) ws.setQuickNote(false);
+    else if (openId) {
+      if (phone) history.pushState({ ...history.state, workspaceBack: true, noteEditor: openId }, '', location.href);
+      setEditing(openId);
+    }
     else input.current?.focus();
-    if (openId) ws.select(openId);
   }
 
-  return <Modal open title="Notes" bare mobilePage focusPanel width={840} className={notes.length > 3 ? "h-[min(72dvh,640px)] max-h-[86dvh]" : "max-h-[86dvh]"}
-    onOpenChange={open => { if (!open) void save(true); }}>
-    <div className="flex shrink-0 items-center gap-2 px-4 py-2 md:px-6 md:py-4">
-      <StickyNote size={22} className="fill-amber-200 text-amber-900 dark:fill-amber-400 dark:text-amber-950" />
-      <h2 className="mr-auto text-xl font-semibold tracking-tight">Notes</h2>
-      {saved && <span role="status" className="flex items-center gap-1 text-xs text-muted"><Check size={14} /> Saved</span>}
-      <div className="flex rounded-lg bg-surface p-0.5">
-        {[true, false].map(grid => <IconButton key={String(grid)} label={grid ? 'Tile view' : 'List view'}
-          active={tiles === grid} icon={grid ? <LayoutGrid size={16} /> : <List size={17} />}
-          onClick={() => {
-            setTiles(grid);
-            try { localStorage.setItem(layoutKey, grid ? 'tiles' : 'list'); } catch { /* Session only. */ }
-          }} />)}
-      </div>
-      <IconButton icon={<X size={17} />} label="Close notes" onClick={() => save(true)} />
-    </div>
-    <div className="scrollarea flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div data-paper={color} className="note-composer mx-4 mb-4 shrink-0 rounded-xl px-4 py-3 md:mx-6">
+  const composer = <div data-paper={color} data-compact={!quick && !hasDraft || undefined} className="note-composer mb-4 shrink-0 rounded-xl px-4 py-3">
         <textarea ref={input} data-initial-focus={phone ? undefined : true} aria-label="Quick note" rows={1} placeholder="Write a quick note…" value={body}
           readOnly={saving} onChange={e => write(e.target.value)}
           onKeyDown={e => {
@@ -183,60 +213,142 @@ function Notebook({ storageKey }: { storageKey: string }) {
             }
           }}
           className="block max-h-[24dvh] min-h-8 w-full resize-none bg-transparent text-[16px] leading-6 outline-none placeholder:text-muted" />
-        <div className="mt-1 flex flex-wrap items-center gap-1">
-          <IconButton label="Toggle checklist" className="-ml-[13px] md:-ml-[5px]" disabled={saving} icon={<ListChecks size={18} />} onClick={insertChecklist} />
+        <div className="note-tools mt-1 flex flex-wrap items-center gap-1">
+          <IconButton label="Toggle checklist" className="-ml-1" disabled={saving} icon={<ListChecks size={18} />} onClick={insertChecklist} />
           <NoteColor color={color} disabled={saving} onChange={value => { setDraftColor(value); input.current?.focus(); }} />
-          <span className="mr-auto flex items-center gap-1 text-2xs"><Lock size={12} /> Private{!phone && ' · Saves on close'}</span>
-          {!hasDraft && phone && <span className="text-2xs">Saves on close</span>}
+          <span className="mr-auto flex items-center gap-1 text-xs text-muted"><Lock size={12} /> Private{quick && !phone && ' · Saves on close'}</span>
+          {quick && !hasDraft && phone && <span className="text-2xs">Saves on close</span>}
           {hasDraft && <>
             <Button size="sm" variant="ghost" disabled={saving} onClick={() => { write(''); setDraftColor(null); input.current?.focus(); }}>Discard</Button>
             <Button size="sm" variant="primary" disabled={saving} onClick={() => save(false)}>{saving ? 'Saving…' : 'Save note'}</Button>
           </>}
         </div>
-        {hasDraft && <div className="mt-1 text-right text-2xs">{phone ? 'Saves on close' : MOD_LABEL + ' + Enter to save and close'}</div>}
+        {hasDraft && <div className="mt-1 text-right text-2xs">{phone ? (quick ? 'Saves on close' : '') : MOD_LABEL + (quick ? ' + Enter to save and close' : ' + Enter to save')}</div>}
         {error && <p role="alert" className="mt-2 text-sm text-danger-strong">{error}</p>}
-      </div>
-      {!!notes.length && <div className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 bg-canvas px-4 pb-3 pt-1 md:px-6">
-        <div className="flex items-center gap-3">
-          {['All notes', 'Favorites'].map((label, i) => <button key={label} aria-pressed={favorites === !!i}
-            className={'mn-hit border-b-2 py-1.5 text-sm font-medium ' + (favorites === !!i ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink')}
-            onClick={() => setFavorites(!!i)}>{label} <span className="text-2xs tabular-nums text-muted">{i ? notes.filter(p => p.favorite).length : notes.length}</span></button>)}
-        </div>
-        <label className="flex w-full items-center gap-2 rounded-lg bg-surface px-3 text-muted focus-within:ring-1 focus-within:ring-accent sm:w-64">
+      </div>;
+  if (quick) return <Modal open title="Quick note" width={560} onOpenChange={open => { if (!open) void save(true); }}>
+    <div className="px-4 pt-4">{composer}</div>
+  </Modal>;
+
+  function moveNote(source: string, destination: string) {
+    const ids = notes.slice().sort((a,b) => (order.get(a.id) ?? -1) - (order.get(b.id) ?? -1) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).map(n => n.id);
+    const target = ids.indexOf(destination);
+    ids.splice(ids.indexOf(source), 1);
+    ids.splice(target, 0, source);
+    arrange({ order: ids });
+  }
+
+  const current = ws.pages[editing];
+  const active = notes.filter(p => !board.archived.includes(p.id));
+  const groups = [
+    { title: 'Pinned', items: filtered.filter(p => p.favorite && !archive) },
+    { title: archive ? 'Archived' : 'Other notes', items: filtered.filter(p => archive || !p.favorite) },
+  ];
+  const siblings = groups.find(group => group.items.some(item => item.id === editing))?.items ?? [];
+  const position = siblings.findIndex(item => item.id === editing);
+  return <div className="flex h-full min-w-0">
+    <div className={'scrollarea min-w-0 flex-1 overflow-y-auto ' + (current ? 'hidden xl:block' : '')}>
+    <div className={pageFrame + ' note-board'}>
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <StickyNote size={24} className="fill-amber-200 text-amber-900" />
+        <h1 className={pageTitle + ' mr-auto'}>Notes</h1>
+        {saved && <span role="status" className="flex items-center gap-1 text-xs text-muted"><Check size={14} /> Saved</span>}
+        <label className="order-last flex w-full items-center gap-2 rounded-lg border border-line px-3 text-muted focus-within:border-accent focus-within:ring-1 focus-within:ring-accent sm:order-none sm:w-56">
           <Search size={15} />
-          <input type="search" aria-label="Filter notes" placeholder="Search titles and previews" className="h-9 min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-muted" value={query} onChange={e => setQuery(e.target.value)} />
+          <input type="search" aria-label="Filter notes" placeholder="Search notes and tags" className="h-9 min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-muted" value={query} onChange={e => setQuery(e.target.value)} />
         </label>
-      </div>}
-      <div ref={list} className={'grid grow content-start bg-surface-2 p-3 md:px-6 md:pb-6 ' +
-        (tiles ? 'grid-cols-1 min-[350px]:grid-cols-2 md:grid-cols-3 gap-2 md:gap-3' : 'grid-cols-1 gap-2')}>
-        {!filtered.length && <div className="col-span-full py-8 text-center">
-          <p className="font-medium">{query ? 'No matching notes' : favorites ? 'No favorites yet' : 'Your first note starts above'}</p>
+      <div className="flex rounded-lg bg-surface p-0.5">
+        {[true, false].map(grid => <IconButton key={String(grid)} label={grid ? 'Tile view' : 'List view'}
+          active={tiles === grid} icon={grid ? <LayoutGrid size={16} /> : <List size={17} />}
+          onClick={() => {
+            setTiles(grid);
+            try { localStorage.setItem(layoutKey, grid ? 'tiles' : 'list'); } catch { /* Session only. */ }
+          }} />)}
+      </div>
+
+      </div>
+      {!archive && composer}
+      <div className="mb-5 flex flex-wrap items-center gap-x-4 border-b border-line">
+        {['All notes', 'Favorites', 'Archive'].map((label, i) => <button key={label} aria-pressed={archive ? i === 2 : i === Number(favorites)}
+          className="mn-hit border-b-2 border-transparent py-2 text-sm font-medium text-muted hover:text-ink aria-pressed:border-accent aria-pressed:text-ink"
+          onClick={() => { setFavorites(i === 1); setArchive(i === 2); }}>{label} <span className="text-2xs text-muted">{i === 2 ? notes.length - active.length : i ? active.filter(p => p.favorite).length : active.length}</span></button>)}
+      </div>
+      {archive && <p className="mb-4 text-sm text-muted">Archived notes are hidden on this device only.</p>}
+      <div ref={list}>
+        {!filtered.length && <div className="py-12 text-center">
+          <p className="font-medium">{query ? 'No matching notes' : archive ? 'No archived notes' : favorites ? 'No favorites yet' : 'Your first note starts above'}</p>
           {query ? <Button variant="ghost" onClick={() => setQuery('')}>Clear search</Button> :
-            <p className="mt-1 text-sm text-muted">{favorites ? 'Star a note to keep it at the top.' : 'Save a thought here, then open it as a page whenever you like.'}</p>}
+            <p className="mt-1 text-sm text-muted">{archive ? 'Use the archive button on a note to move it here.' : favorites ? 'Star a note to keep it at the top.' : 'Write a thought, paste a link or start a checklist.'}</p>}
         </div>}
-        {filtered.map(p => {
+        {groups.map(({ title, items }) => items.length > 0 && <section key={title} className="mb-4">
+          {!archive && !favorites && groups[0].items.length > 0 && <h2 className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-muted">
+            {title === 'Pinned' && <Pin size={13} />}{title}</h2>}
+          <div className={tiles ? 'note-columns' : 'mx-auto max-w-3xl'}>
+        {items.map(p => {
           const excerpt = p.noteExcerpt ?? '';
           const text = excerpt.split('\n')[0] === p.title ? excerpt.slice(p.title.length).trimStart() : excerpt;
           const paper = paperFor(p.id, p.noteColor);
-          return <div key={p.id} data-paper={paper} data-new={saved === p.id || undefined}
-            className={'note-tile relative flex min-w-0 flex-col rounded-xl transition-colors ' +
-              (tiles ? 'min-h-40 md:min-h-44' : '')}>
-            <button disabled={saving} title={hasDraft ? 'Save draft and open page' : 'Open as page'}
+          return <div key={p.id} draggable={tiles} onDragStart={e => {
+              drag.current = p.id;
+              e.dataTransfer.setData('text/plain', p.title);
+            }} onDragEnd={() => { drag.current = ''; }} onDragOver={e => {
+              if (drag.current) e.preventDefault();
+            }} onDrop={e => {
+              e.preventDefault();
+              const source = drag.current;
+              if (!source || source === p.id || ws.pages[source]?.favorite !== p.favorite) return;
+              moveNote(source, p.id);
+            }} data-paper={paper} data-editing={editing === p.id || undefined} data-new={saved === p.id || undefined}
+            className="note-tile group relative mb-3 flex min-w-0 break-inside-avoid flex-col rounded-xl transition-colors md:mb-4" >
+            <button disabled={saving} title={hasDraft ? 'Save draft and edit note' : 'Edit note'}
               className="flex flex-1 flex-col items-start rounded-xl px-3 pb-3 pt-4 md:px-4 text-left [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-xl"
               onClick={() => save(true, p.id)}>
-              <strong className="line-clamp-2 w-full pr-7 text-md font-semibold">{p.title}</strong>
+              <strong className="line-clamp-2 w-full pr-7 text-md font-semibold leading-snug tracking-[-0.015em]">{p.title}</strong>
               {text && <Preview text={text} />}
-              <span className="mt-auto pr-7 pt-4 text-2xs text-muted">
+              {!!p.tags.length && <span className="mt-2 text-xs text-muted">{p.tags.map(t => '#' + t.name).join(' ')}</span>}
+              <span className="mt-auto pr-16 pt-6 text-xs text-muted">
                 {p.visibility === 'team' ? 'Team · ' : p.shared ? 'Link shared · ' : ''}{relativeTime(p.updatedAt)}
               </span>
             </button>
             <IconButton label={(p.favorite ? 'Remove favorite ' : 'Favorite ') + p.title} active={p.favorite}
               className={'absolute right-1 top-[5px] hover:bg-black/5 dark:hover:bg-white/10 md:right-2 md:top-[13px] ' + (p.favorite ? 'bg-transparent text-amber-700 dark:text-amber-300' : '')}
               icon={<Star size={16} fill={p.favorite ? 'currentColor' : 'none'} />} onClick={() => ws.toggleFavorite(p.id)} />
+            <IconButton className="absolute bottom-0 right-12 md:bottom-1.5 md:right-10" label={(archive ? 'Restore ' : 'Archive ') + p.title}
+              icon={archive ? <ArchiveRestore size={16} /> : <Archive size={16} />}
+              onClick={() => arrange({ archived: archive ? board.archived.filter(id => id !== p.id) : [...board.archived, p.id] })} />
             <NoteColor title={p.title} color={paper} onChange={value => ws.setNoteColor(p.id, value)} />
           </div>;
         })}
+
+          </div>
+        </section>)}
       </div>
     </div>
-  </Modal>;
+    </div>
+    {current && <aside aria-label="Edit note" className="flex min-w-0 flex-1 flex-col xl:border-l xl:border-line">
+      <div data-paper={paperFor(current.id, current.noteColor)} className="flex flex-wrap items-center gap-2 border-x-0 border-t-0 p-3">
+        <Button variant="ghost" onClick={closeEditor} leftIcon={<X size={16} />}>Done</Button>
+        <div className="min-w-0 flex-1"><TagChips page={current} compact /></div>
+        {current.role === 'owner' && <IconButton label="Move note to trash" tone="danger" icon={<Trash2 size={16} />}
+          onClick={() => { if (confirm('Move this note and its page to Trash?')) { ws.deletePage(current.id); closeEditor(); } }} />}
+        <Button onClick={() => ws.select(current.id)} leftIcon={<ArrowUpRight size={16} />}>Open as page</Button>
+      </div>
+      <div className="scrollarea min-h-0 flex-1 overflow-auto">
+        <div className="flex flex-wrap items-center gap-2 px-5 pt-3 text-xs text-muted">
+          <p className="mr-auto">Paste images or type /voice to record audio.</p>
+          {tiles && position >= 0 && siblings.length > 1 && <div className="flex items-center gap-2">
+            Tile order on this device
+            <IconButton label="Move note earlier" disabled={!position} icon={<ArrowUp size={15} />}
+              onClick={() => moveNote(current.id, siblings[position - 1].id)} />
+            <IconButton label="Move note later" disabled={position === siblings.length - 1} icon={<ArrowDown size={15} />}
+              onClick={() => moveNote(current.id, siblings[position + 1].id)} />
+          </div>}
+        </div>
+        <LazyEditor key={current.id + ':' + generation} docId={current.id} title={current.title} mode="page" fullWidth
+          role={current.role} userName={user?.name ?? 'You'} onOpenDoc={ws.select}
+          onSaved={() => { void ws.refresh().catch(() => toast('Could not refresh the board.')); }}
+          onTitle={title => ws.applyTitleFromEditor(current.id, title)} onRemoteRewrite={() => setGeneration(n => n + 1)} />
+      </div>
+    </aside>}
+  </div>;
 }
