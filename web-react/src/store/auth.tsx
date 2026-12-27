@@ -162,6 +162,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // While the session still works: this phone stops getting the alerts.
     await stopPush();
     await api('/auth/logout', {});
+    try {
+      for (const key of Object.keys(sessionStorage)) {
+        if (key.startsWith('mn-note:')) sessionStorage.removeItem(key);
+      }
+    } catch { /* Storage may be disabled. */ }
     // The service worker keeps the last answers to /api/me, /api/docs and the
     // rest so the app still renders on a train. On a shared machine that would
     // mean the next person opening it offline finds this one's sidebar, so

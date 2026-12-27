@@ -20,7 +20,7 @@ describe('resolveHotkey', () => {
   // someone is writing.
   it('keeps its hands off bare keys while text is being typed', () => {
     const typing = { typing: true, armed: null };
-    for (const k of ['c', 'n', 'g', '/', '?']) {
+    for (const k of ['c', 'n', 'q', 'g', '/', '?']) {
       expect(resolveHotkey(key(k), typing)).toBeNull();
     }
   });
@@ -29,7 +29,7 @@ describe('resolveHotkey', () => {
   // page behind the dialog and navigated to it.
   it('keeps its hands off bare keys while a dialog is being read', () => {
     const reading = { typing: false, inDialog: true, armed: null };
-    for (const k of ['c', 'n', 'g', '/', '?']) {
+    for (const k of ['c', 'n', 'q', 'g', '/', '?']) {
       expect(resolveHotkey(key(k), reading)).toBeNull();
     }
   });
@@ -45,6 +45,7 @@ describe('resolveHotkey', () => {
     expect(resolveHotkey(key('/'), idle)).toEqual({ action: 'palette' });
     expect(resolveHotkey(key('?'), idle)).toEqual({ action: 'shortcuts' });
     expect(resolveHotkey(key('c'), idle)).toEqual({ action: 'create' });
+    expect(resolveHotkey(key('q'), idle)).toEqual({ action: 'notes' });
     expect(resolveHotkey(key('n'), idle)).toEqual({ action: 'capture' });
   });
 

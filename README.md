@@ -147,6 +147,9 @@ Run one app container and Postgres. Invite your whole team for free.
 <br/>
 
 - **Projects** — kanban, backlog, table, gantt, calendar, gallery and a dashboard over one set of tasks; sprints, epics/stories/bugs, points, hour estimates, dependencies, milestones, several assignees per task.
+- **Notes** — press `q` outside an editor or choose Notes in the sidebar. Switch between tiles and a list. Use the palette in the composer or on a note to choose a paper color. Select lines and use the checklist button to turn them into to-dos. Save note keeps the composer open. Ctrl/⌘+Enter, closing Notes or opening another card saves your private note and leaves the composer. Refreshing the same tab restores an unfinished draft when browser storage is available. Open a card to edit the same page, or star it to keep it first.
+- **Split view** — on desktop, open a document and choose Split view beside the editing controls. Review a saved page or task alongside your editor. Compare highlights changes in the saved Markdown of two pages.
+- **Knowledge map** — select up to 24 pages in the current space to explore links, nesting and shared tags, or pick a project to see its first 80 tasks and their dependencies. Drag, zoom and select nodes to inspect connections.
 - **Quick capture** — `n` opens one line over whatever is on screen; Enter files it in a database and puts you back where you were. Shift+Enter keeps the box open.
 - **Bulk actions** — pick rows with the checkboxes, a shift-click range, or `x`, then set a status, an assignee or a sprint on all of them at once. `j`/`k` walk the list, Enter opens.
 - **Repeating tasks** — every day, every weekday, every week, every two weeks, every month. Finishing one is what makes the next, so nothing piles up while you are away, and a late finish lands in the future rather than already overdue.

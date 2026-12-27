@@ -1040,6 +1040,8 @@ export async function initSchema() {
     -- sidebar, search or All documents: a template is a real page people edit,
     -- and every list that would have to exclude it is a list that will one day
     -- forget to. It is marked, not hidden — the badge is the whole difference.
+    ALTER TABLE docs ADD COLUMN IF NOT EXISTS note_color TEXT;
+    ALTER TABLE docs ADD COLUMN IF NOT EXISTS is_note BOOLEAN NOT NULL DEFAULT false;
     ALTER TABLE docs ADD COLUMN IF NOT EXISTS is_template BOOLEAN NOT NULL DEFAULT false;
 
     -- A named starting point for a row in one database: the property values it

@@ -33,6 +33,10 @@ import { useWorkspace } from './store/workspace';
 import { takeCalendarReturn } from './lib/calendar';
 import { toast } from './lib/toast';
 
+const Notes = lazy(() => import('./components/personal/Notes'));
+const KnowledgeMap = lazy(() => import('./components/personal/KnowledgeMap'));
+const SplitView = lazy(() => import('./components/personal/SplitView'));
+
 const ProjectView = lazy(() => import('./components/project/ProjectView').then(m => ({ default: m.ProjectView })));
 
 const CalendarPage = lazy(() => import('./components/calendar/CalendarPage').then(m => ({ default: m.CalendarPage })));
@@ -128,19 +132,23 @@ export default function App() {
         {/* main column */}
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar />
-          <main id="main" tabIndex={-1} className="min-h-0 flex-1 outline-none">
-            <Suspense fallback={<PageSkeleton />}>
-            {ws.view === 'home' ? <Home />
-              : ws.view === 'workflows' ? <WorkflowsPage />
-              : ws.view === 'docs' ? <AllDocsView />
-              : ws.view === 'drive' ? <DriveView />
-              : ws.view === 'tasks' || ws.view === 'projects' ? <TaskNavigation />
-              : ws.view === 'calendar' ? <CalendarPage />
-              : ws.view === 'project' ? <ProjectView />
-              : ws.view === 'folder' ? <FolderView />
-              : ws.view === 'space' ? <SpaceView />
-              : <EditorArea />}
-            </Suspense>
+          <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 outline-none">
+            <div className="min-w-0 flex-1">
+              <Suspense fallback={<PageSkeleton />}>
+              {ws.view === 'home' ? <Home />
+                : ws.view === 'workflows' ? <WorkflowsPage />
+                : ws.view === 'docs' ? <AllDocsView />
+                : ws.view === 'drive' ? <DriveView />
+                : ws.view === 'tasks' || ws.view === 'projects' ? <TaskNavigation />
+                : ws.view === 'calendar' ? <CalendarPage />
+                : ws.view === 'project' ? <ProjectView />
+                : ws.view === 'folder' ? <FolderView />
+                : ws.view === 'space' ? <SpaceView />
+                : <EditorArea />}
+              </Suspense>
+            </div>
+            {!isMobile && ws.splitId && ws.view === 'doc' && ws.splitId === ws.currentId &&
+              <Suspense fallback={null}><SplitView key={ws.splitId} id={ws.splitId} /></Suspense>}
           </main>
           {isMobile && <PhoneNavigation />}
         </div>
@@ -162,6 +170,10 @@ export default function App() {
       <ShortcutsDialog open={ws.shortcutsOpen} onOpenChange={ws.setShortcutsOpen} />
       <ImportSourceDialog />
       <QuickCapture />
+      <Suspense fallback={null}>
+        {ws.personalTool === 'notes' && <Notes />}
+        {ws.personalTool === 'map' && <KnowledgeMap />}
+      </Suspense>
       <TagView />
     </TooltipProvider>
     </MotionConfig>

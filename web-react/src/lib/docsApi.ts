@@ -77,6 +77,8 @@ export interface DocRow {
   props: Record<string, unknown>;
   /** Marked as a starting point for new pages. Templates stay in every list
    *  they were already in — the mark is the only difference. */
+  note_color?: string | null;
+  note_excerpt?: string | null;
   is_template?: boolean;
   /** A template offered in every space's picker, not just its own. */
   template_everywhere?: boolean;
@@ -534,7 +536,7 @@ export const docsApi = {
     return req(`/docs/import-archive?${q}`, { method: 'POST', body: file, headers });
   },
   /** `content` is markdown, built into real blocks server-side (used by import). */
-  create: (body: { title?: string; icon?: string; folderId?: string | null; content?: string; kind?: 'doc' | 'design'; spaceId?: string }): Promise<DocRow> =>
+  create: (body: { title?: string; icon?: string; folderId?: string | null; content?: string; note?: boolean; noteColor?: string; visibility?: 'private' | 'team'; kind?: 'doc' | 'design'; spaceId?: string }): Promise<DocRow> =>
     req('/docs', { method: 'POST', body: JSON.stringify(body) }),
   /** Every page offered as a starting point. */
   templates: (): Promise<TemplateRow[]> => req('/templates'),
@@ -557,6 +559,8 @@ export const docsApi = {
   /** Destroy every trashed page you own. Pages you can only see are reported as skipped. */
   emptyTrash: (): Promise<{ deleted: number; skipped: number }> =>
     req('/docs/trash/empty', { method: 'POST' }),
+  preview: (id: string): Promise<{ html: string }> => req(`/docs/${id}/preview`),
+  markdown: (id: string): Promise<{ markdown: string }> => req(`/docs/${id}/markdown`),
   backlinks: (id: string): Promise<BacklinkRow[]> => req(`/docs/${id}/backlinks`),
   /** Pages this one @-references — the sidebar hangs them under it. */
   links: (id: string): Promise<BacklinkRow[]> => req(`/docs/${id}/links`),
@@ -592,6 +596,8 @@ export const docsApi = {
     req(`/docs/${docId}/tags`, { method: 'POST', body: JSON.stringify(body) }),
   removeDocTag: (docId: string, tagId: string) =>
     req(`/docs/${docId}/tags/${tagId}`, { method: 'DELETE' }),
+  setNoteColor: (id: string, color: string): Promise<void> =>
+    req(`/docs/${id}/note-color`, { method: 'PUT', body: JSON.stringify({ color }) }),
   favorite: (id: string, favorite: boolean) =>
     req(`/docs/${id}/favorite`, { method: 'PUT', body: JSON.stringify({ favorite }) }),
   favoriteFolder: (id: string, favorite: boolean) =>

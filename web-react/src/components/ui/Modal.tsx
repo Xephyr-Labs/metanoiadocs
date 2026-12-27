@@ -82,6 +82,12 @@ export function Modal({
               onEscapeKeyDown={phone && onPageBack ? e => { e.preventDefault(); onPageBack(); } : undefined}
               onOpenAutoFocus={(e) => {
                 const root = e.currentTarget as HTMLElement | null;
+                const initial = root?.querySelector<HTMLElement>('[data-initial-focus]');
+                if (initial) {
+                  e.preventDefault();
+                  initial.focus();
+                  return;
+                }
                 // Radix focuses the first control. When that is the header's
                 // Close button its focus tooltip opens too, and the first Escape
                 // only closed the tooltip: every dialog took two to dismiss.

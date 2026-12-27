@@ -16,7 +16,7 @@ import {
   ExternalLink,
   Files,
   Folder,
-  Home,
+  Home, StickyNote, Network,
   Inbox,
   KanbanSquare,
   LayoutTemplate,
@@ -526,6 +526,8 @@ export function Sidebar({ onTemplates }: { onTemplates?: () => void }) {
         />
         <NavItem icon={<CheckSquare size={16} />} label="Tasks" active={ws.view === 'tasks' || ws.view === 'projects'} onClick={ws.openTasks} />
         </>}
+        <NavItem icon={<StickyNote size={16} />} label="Notes" active={ws.personalTool === 'notes'} onClick={() => { ws.setMobileDrawer(false); ws.setPersonalTool('notes'); }} />
+        <NavItem icon={<Network size={16} />} label="Knowledge map" active={ws.personalTool === 'map'} onClick={() => { ws.setMobileDrawer(false); ws.setPersonalTool('map'); }} />
         <NavItem icon={<Workflow size={16} />} label="Workflows" active={ws.view === 'workflows'} onClick={ws.openWorkflows} />
         {hasCalendar && (
           <NavItem icon={<CalendarDays size={16} />} label="Calendar" active={ws.view === 'calendar'} onClick={ws.openCalendar} />

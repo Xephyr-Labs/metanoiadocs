@@ -182,6 +182,10 @@ paths:
                 icon: { type: string }
                 folderId: { type: [string, 'null'] }
                 visibility: { type: string, enum: [team, private] }
+                noteColor: { $ref: '#/components/schemas/NoteColor' }
+                note:
+                  type: boolean
+                  description: Create a private page shown in the author's Notes, overriding visibility.
                 kind:
                   type: string
                   enum: [doc, design]
@@ -198,6 +202,25 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Doc' }
+
+  /api/docs/{id}/note-color:
+    put:
+      tags: [Pages]
+      summary: Change the color of your note
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [color]
+              properties:
+                color: { $ref: '#/components/schemas/NoteColor' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { description: Invalid color }
+        '404': { description: Note unavailable }
 
   /api/docs/{id}:
     patch:
@@ -1141,6 +1164,9 @@ components:
             properties: { error: { type: string } }
 
   schemas:
+    NoteColor:
+      type: string
+      enum: [butter, peach, mint, sky, lilac, rose, plain]
     Template:
       type: object
       description: A page offered as a starting point.

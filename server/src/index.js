@@ -768,6 +768,8 @@ app.get('/api/docs', requireUser, async (req, res) => {
     `SELECT d.id, d.title, d.icon, d.folder_id, d.parent_id, d.position, d.updated_at, d.space_id,
             CASE WHEN d.is_template AND coalesce(a.role, d.team_role, 'editor') NOT IN ('editor', 'owner')
                  THEN 'editor' ELSE coalesce(a.role, d.team_role, 'editor') END AS role, d.team_role, d.visibility, d.kind, d.props, d.is_template, d.template_everywhere,
+            CASE WHEN d.is_note AND d.created_by = $1 THEN left(coalesce(d.search_text, ''), 320) END AS note_excerpt,
+            CASE WHEN d.is_note AND d.created_by = $1 THEN d.note_color END AS note_color,
             ub.name AS updated_by_name,
             ${VERIFY_COLUMNS},
             coalesce(ub.kind, 'person') AS updated_by_kind,
@@ -888,7 +890,7 @@ app.post('/api/docs/reorder', requireUser, wrap(async (req, res) => {
  * transaction, so a failure part-way cannot leave a doc row with no content.
  * Shared by the JSON create route and the file import below.
  */
-async function createDocRow({ title, icon, userId, folderId, visibility, kind, content, spaceId, slides, id = crypto.randomUUID(), links: given }) {
+async function createDocRow({ title, icon, userId, folderId, visibility, kind, content, spaceId, slides, isNote = false, noteColor = null, id = crypto.randomUUID(), links: given }) {
   // An archive import names its pages up front (so they can link to each other
   // before any exists) and resolves links only among themselves.
   const links = given ?? (content || slides ? await docLinkContext(userId) : null);
@@ -899,8 +901,8 @@ async function createDocRow({ title, icon, userId, folderId, visibility, kind, c
     // No caller may leave a page without a space; one that names none gets the default.
     spaceId ||= await defaultSpaceId(client);
     await client.query(
-      'INSERT INTO docs (id, title, icon, created_by, folder_id, visibility, kind, space_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
-      [id, title, icon, userId, folderId, visibility, kind, spaceId]
+      'INSERT INTO docs (id, title, icon, created_by, folder_id, visibility, kind, space_id, is_note, note_color) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
+      [id, title, icon, userId, folderId, visibility, kind, spaceId, isNote, noteColor]
     );
     await client.query(
       `INSERT INTO doc_access (doc_id, user_id, role) VALUES ($1, $2, 'owner')`,
@@ -926,7 +928,12 @@ async function createDocRow({ title, icon, userId, folderId, visibility, kind, c
   return { id, title, icon, parent_id: null, folder_id: folderId, space_id: spaceId, role: 'owner', visibility, kind, shared: false, favorite: false, created_at: new Date().toISOString(), loved: false, love_count: 0 };
 }
 
+const noteColors = new Set(['butter', 'peach', 'mint', 'sky', 'lilac', 'rose', 'plain']);
+
 app.post('/api/docs', requireUser, async (req, res) => {
+  if (req.body?.note === true && req.body.noteColor != null && !noteColors.has(req.body.noteColor)) {
+    return res.status(400).json({ error: 'Invalid note color' });
+  }
   const folderId = typeof req.body?.folderId === 'string' ? req.body.folderId : null;
   if (folderId && !(await visibleFolder(folderId, req.user.id))) {
     return res.status(403).json({ error: 'folder not accessible' });
@@ -938,7 +945,9 @@ app.post('/api/docs', requireUser, async (req, res) => {
     folderId,
     // A page filed in a folder lives in the folder's space.
     spaceId: await spaceForNew(pool, { folderSpace: await spaceOf(pool, 'folder', folderId), requested: req.body?.spaceId }),
-    visibility: req.body?.visibility === 'private' ? 'private' : 'team',
+    isNote: req.body?.note === true,
+    noteColor: req.body?.note === true ? req.body.noteColor : null,
+    visibility: req.body?.note === true || req.body?.visibility === 'private' ? 'private' : 'team',
     // 'task' is a row's page, minted only by POST /api/tasks/:id/page — never
     // by this public route, or an API/MCP client could create a page that no
     // sidebar list shows and no UI can reach.
@@ -949,7 +958,8 @@ app.post('/api/docs', requireUser, async (req, res) => {
     // Optional deck: [{ title, body }] → one slide each (see blocks.js Slides).
     slides: slideInputs(req.body?.slides),
   });
-  emit('doc.created', { id: doc.id, title: doc.title, kind: doc.kind, by: req.user.id });
+  // A quick note's title is copied directly from private body text.
+  emit('doc.created', { id: doc.id, title: req.body?.note === true ? 'Private note' : doc.title, kind: doc.kind, by: req.user.id });
   res.json(doc);
 });
 
@@ -1563,6 +1573,17 @@ app.put('/api/docs/:id/visibility', requireUser, async (req, res) => {
   }
   res.json({ ok: true, visibility });
 });
+
+// The creator's tile appearance doesn't change the page's edit history or sort order.
+app.put('/api/docs/:id/note-color', requireUser, wrap(async (req, res) => {
+  if (!noteColors.has(req.body?.color)) return res.status(400).json({ error: 'Invalid note color' });
+  const result = await pool.query(
+    'UPDATE docs SET note_color = $1 WHERE id = $2 AND created_by = $3 AND is_note AND deleted_at IS NULL',
+    [req.body.color, req.params.id, req.user.id]
+  );
+  if (!result.rowCount) return res.status(404).json({ error: 'Note not found' });
+  res.json({ ok: true });
+}));
 
 // Toggle a favorite for the current user.
 app.put('/api/docs/:id/favorite', requireUser, async (req, res) => {
