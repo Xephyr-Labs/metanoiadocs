@@ -14,7 +14,7 @@ page.setDefaultTimeout(7000);
 const tap = name => (name === 'More' ? page.getByRole('navigation', { name: 'Main' }) : page).getByRole('button', { name, exact: true }).first().tap();
 const check = async (name, run) => {
   try { await run(); console.log('PASS', name); }
-  catch (e) { console.log('FAIL', name, e.message.split('\n')[0]); process.exitCode = 1; }
+  catch (e) { console.log('FAIL', name, e.message.split('\n').slice(0, 6).join(' ')); process.exitCode = 1; }
 };
 try {
   const login = await page.request.post('/api/auth/login', { data: {
@@ -201,10 +201,14 @@ try {
   await check('create a workflow, open it and edit an automation by touch', async () => {
     await tap('More');
     await tap('Workflows');
+    await page.getByRole('dialog', { name: 'More' }).waitFor({state: 'detached'});
+    await page.getByRole('heading', { name: 'Existing automations' }).waitFor();
     await page.getByRole('button', { name: /Start a workflow/ }).tap();
     await page.getByLabel('Project name').fill('Mobile launch');
     await tap('Create workflow');
+    await page.getByText('Workflow ready', { exact: true }).waitFor();
     await tap('Open project');
+    await page.waitForURL('**/db/**');
     await tap('Database settings');
     await page.getByText('Automations…', { exact: true }).tap();
     await tap('New rule');
