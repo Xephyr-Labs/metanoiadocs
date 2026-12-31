@@ -9,6 +9,7 @@ import { ChevronDown, FileText, FolderOpen, HardDrive, MoreHorizontal, Search, T
 import { cn } from '../../lib/cn';
 import { folderChain } from '../../lib/folderPath';
 import { swatch } from '../../lib/tagColors';
+import { onlyInNotes } from '../../lib/notes';
 import { relativeTime } from '../../lib/time';
 import { useDocMenu } from '../../hooks/useDocMenu';
 import { useWorkspace } from '../../store/workspace';
@@ -35,8 +36,9 @@ type Scope = 'all' | 'mine' | 'unfiled';
 const tagDot = (color: string) => () => <span aria-hidden className={cn('mx-0.5 h-2.5 w-2.5 shrink-0 rounded-full', swatch(color).dot)} />;
 
 /** A task's page belongs to a database row and is reached through it; a
- *  hundred of them in this list would bury the documents people wrote. */
-const listable = (p: Page) => p.kind !== 'task';
+ *  hundred of them in this list would bury the documents people wrote. Loose
+ *  notes have the Notes board. */
+const listable = (p: Page) => p.kind !== 'task' && !onlyInNotes(p);
 
 /**
  * Every page, in one list.

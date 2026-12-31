@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { onlyInNotes } from '../lib/notes';
 import { docsApi, type DocPropRow, type DocRow, type FolderRow } from '../lib/docsApi';
 import * as prefs from '../lib/docPrefs';
 import { tasksApi, type ProjectRow } from '../lib/tasksApi';
@@ -196,7 +197,7 @@ interface WorkspaceState {
   setTemplate: (id: PageId, on: boolean) => Promise<void>;
   importFiles: (files: File[], folderId: string | null, spaceId?: string) => Promise<PageId | null>;
   deletePage: (id: PageId) => void;
-  restorePage: (id: PageId) => Promise<void>;
+  restorePage: (id: PageId, open?: boolean) => Promise<void>;
   refreshTags: () => Promise<void>;
   addTagToPage: (id: PageId, body: { tagId?: string; name?: string; color?: string }) => Promise<void>;
   removeTagFromPage: (id: PageId, tagId: string) => Promise<void>;
@@ -1140,7 +1141,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return first;
   }, [refresh, refreshProjects, select]);
 
-  const restorePage = useCallback(async (id: PageId) => {
+  const restorePage = useCallback(async (id: PageId, open = true) => {
     try {
       await docsApi.restore(id);
     } catch {
@@ -1150,7 +1151,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       return;
     }
     await refresh();
-    select(id);
+    if (open) select(id);
   }, [refresh, select]);
 
   const refreshDocProps = useCallback(async () => {
@@ -1291,7 +1292,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (page.isTemplate && !window.confirm(`"${page.title || 'Untitled'}" is a template the team uses. Move it to Trash for everyone?`)) return;
     docsApi.remove(id)
       .then(() => {
-        toast(`Moved "${page.title || 'Untitled'}" to Trash.`, { label: 'Undo', onSelect: () => { void restorePage(id); } });
+        toast(`Moved "${page.title || 'Untitled'}" to Trash.`, { label: 'Undo', // A note goes back on the board it was deleted from.
+          onSelect: () => { void restorePage(id, !onlyInNotes(page)); } });
         return refresh();
       })
       .catch(() => { toast('Could not move that page to Trash.'); return refresh(); });
@@ -1334,7 +1336,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const rootIds = useMemo(
     () =>
       Object.values(pages)
-        .filter((p) => !p.folderId && !p.parentId && p.kind !== 'design' && p.kind !== 'task')
+        .filter((p) => !p.folderId && !p.parentId && p.kind !== 'design' && p.kind !== 'task' && !onlyInNotes(p))
         .sort((a, b) => a.position - b.position || a.title.localeCompare(b.title))
         .map((p) => p.id),
     [pages],
@@ -1386,7 +1388,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   // every way into a page, not only sidebar clicks. Callers filter by space
   // and cap what they show, so keep enough for that.
   const liveRecentIds = useMemo(
-    () => Object.values(pages).filter((p) => p.lastVisitedAt && p.kind !== 'task')
+    () => Object.values(pages).filter((p) => p.lastVisitedAt && p.kind !== 'task' && !onlyInNotes(p))
       .sort((a, b) => b.lastVisitedAt!.localeCompare(a.lastVisitedAt!)).slice(0, 30).map((p) => p.id),
     [pages],
   );
@@ -1396,7 +1398,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     [folders],
   );
   const unfiledIds = useMemo(
-    () => Object.values(pages).filter((p) => !p.folderId && !p.parentId && p.kind !== 'design' && p.kind !== 'task').sort(byOrder).map((p) => p.id),
+    () => Object.values(pages).filter((p) => !p.folderId && !p.parentId && p.kind !== 'design' && p.kind !== 'task' && !onlyInNotes(p)).sort(byOrder).map((p) => p.id),
     [pages],
   );
 
@@ -1420,7 +1422,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         pinnedIds: ps.filter((p) => p.pinned).map((p) => p.id),
         pinnedFolderIds: fs.filter((f) => f.pinned).map((f) => f.id),
         folderRootIds: fs.filter((f) => !f.parentId).map((f) => f.id),
-        unfiledIds: ps.filter((p) => !p.folderId && !p.parentId && p.kind !== 'design' && p.kind !== 'task').map((p) => p.id),
+        unfiledIds: ps.filter((p) => !p.folderId && !p.parentId && p.kind !== 'design' && p.kind !== 'task' && !onlyInNotes(p)).map((p) => p.id),
         designIds: ps.filter((p) => p.kind === 'design').map((p) => p.id),
       });
     }
