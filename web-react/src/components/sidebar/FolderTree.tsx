@@ -1,12 +1,9 @@
-import { ChevronRight, FilePlus, FileText, Folder, FolderOpen, Link2, Lock, MoreHorizontal, Pin, Plus, Star, Trash2, Upload } from 'lucide-react';
+import { ChevronRight, FilePlus, FileText, Folder, FolderOpen, Lock, MoreHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { DOC_MIME, FOLDER_MIME, dragSource, useRowDrop } from './rowDrag';
+import { DOCS_MIME, DOC_MIME, FOLDER_MIME, dragSource, useRowDrop } from './rowDrag';
 import { cn } from '../../lib/cn';
 import { spaceOf } from '../../lib/spaceTree';
-import { folderUrl } from '../../lib/route';
-import { copyLink } from '../../lib/clipboard';
-import { pickImportFiles } from '../../lib/docFiles';
-import { TAG_COLORS, folderTint, swatch } from '../../lib/tagColors';
+import { folderTint } from '../../lib/tagColors';
 import type { PageId } from '../../lib/types';
 import { useWorkspace } from '../../store/workspace';
 import { isUnseen, unseenBelow, unseenInFolder } from '../../lib/unseen';
@@ -15,15 +12,12 @@ import { Menu } from '../ui/Menu';
 import { RowInput } from '../ui/RowInput';
 import { requestTitleFocus } from '../../lib/titleFocus';
 import { useDocMenu } from '../../hooks/useDocMenu';
-import { okToCross, useMoveToSpace } from '../../hooks/useMoveToSpace';
+import { useFileDocs } from '../../hooks/useFileDocs';
+import { useFolderMenu } from '../../hooks/useFolderMenu';
+import { okToCross } from '../../hooks/useMoveToSpace';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { rowAction, rowActionsAtRest } from '../ui/styles';
 import { ShowMoreRow, useShowMore } from './showMore';
-
-const ColorDot = (color: string) =>
-  function Dot({ className }: { size?: number | string; strokeWidth?: number | string; className?: string }) {
-    return <span className={cn('h-3 w-3 rounded-full', swatch(color).dot, className)} />;
-  };
 
 /**
  * A page in the tree.
@@ -167,15 +161,16 @@ function FolderRow({ id, depth }: { id: string; depth: number }) {
   const [renaming, setRenaming] = useState(false);
   // A page dropped anywhere on a folder goes into it; a folder splits into
   // thirds so it can be both a neighbour to reorder against and a container.
+  const fileDocs = useFileDocs();
   const drop = useRowDrop({
-    accept: { [DOC_MIME]: 'whole', [FOLDER_MIME]: 'thirds' },
+    accept: { [DOC_MIME]: 'whole', [DOCS_MIME]: 'whole', [FOLDER_MIME]: 'thirds' },
     onDrop: async (mime, draggedId, zone) => {
       const target = ws.folders[id];
       if (!target) return;
       const openIt = () => { if (!ws.folders[id]?.expanded) ws.toggleFolder(id); };
-      if (mime === DOC_MIME) {
-        if (!(await okToCross(ws.spaces, 'doc', draggedId, ws.pages[draggedId]?.spaceId, target.spaceId))) return;
-        ws.movePage(draggedId, id); openIt(); return;
+      if (mime !== FOLDER_MIME) {
+        if (await fileDocs(draggedId.split(','), id)) openIt();
+        return;
       }
       if (draggedId === id) return;
       const from = ws.folders[draggedId]?.spaceId;
@@ -188,7 +183,7 @@ function FolderRow({ id, depth }: { id: string; depth: number }) {
       else ws.reorderFolder(draggedId, id, zone);
     },
   });
-  const moveSpace = useMoveToSpace('folder', id, folder?.spaceId);
+  const menu = useFolderMenu(id, () => setRenaming(true));
   const docs = useShowMore(folder?.documentIds ?? [], ws.currentId);
   if (!folder) return null;
   const hasChildren = folder.children.length > 0 || folder.documentIds.length > 0;
@@ -280,33 +275,7 @@ function FolderRow({ id, depth }: { id: string; depth: number }) {
         <span className={cn('shrink-0 items-center gap-0.5 coarse:gap-2', hover ? 'flex' : rowActionsAtRest)}>
           <Menu
             trigger={<button type="button" onClick={(e) => e.stopPropagation()} className={rowAction} aria-label="Folder actions"><MoreHorizontal size={16} /></button>}
-            items={[
-              { icon: Star, label: folder.favorite ? 'Remove from Favorites' : 'Add to Favorites', onSelect: () => ws.toggleFolderFavorite(id) },
-              { icon: Pin, label: folder.pinned ? 'Unpin for everyone' : 'Pin for everyone', onSelect: () => ws.toggleFolderPin(id) },
-              { icon: FolderOpen, label: 'Open', onSelect: () => ws.openFolder(id) },
-              { icon: Plus, label: 'New page', onSelect: () => ws.createPage(id) },
-              { icon: Folder, label: 'New subfolder', onSelect: () => ws.createFolder(id) },
-              // A folder is workspace-wide, so this link opens for any member —
-              // no per-folder grant to hand out first.
-              { icon: Link2, label: 'Copy link', onSelect: () => { copyLink(folderUrl(id)); } },
-              { icon: Upload, label: 'Import…', onSelect: () => { pickImportFiles().then((f) => { if (f.length) ws.importFiles(f, id); }); } },
-              { icon: FileText, label: 'Rename', onSelect: () => setRenaming(true) },
-              ...(moveSpace ? [moveSpace] : []),
-              // Nine swatches inline made this menu taller than the sidebar.
-              // The trigger wears the folder's current colour, so the row still
-              // says which one is set without being opened.
-              {
-                icon: ColorDot(folder.color),
-                label: 'Color',
-                separatorBefore: true,
-                items: TAG_COLORS.map((c) => ({
-                  icon: ColorDot(c),
-                  label: c[0].toUpperCase() + c.slice(1),
-                  onSelect: () => ws.setFolderColor(id, c),
-                })),
-              },
-              { icon: Trash2, label: 'Delete folder', danger: true, separatorBefore: true, onSelect: () => ws.deleteFolder(id) },
-            ]}
+            items={menu}
           />
           <button type="button" onClick={() => ws.createPage(id)} className={rowAction} aria-label="New page in folder"><Plus size={16} /></button>
         </span>

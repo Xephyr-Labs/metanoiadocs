@@ -5,23 +5,30 @@
  */
 import { motion } from 'framer-motion';
 import { AlertCircle, Check, ChevronRight, Folder, FolderOpen, FolderPlus, Link2, MoreHorizontal, Plus, Star, Upload } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent } from 'react';
 import { useDocMenu } from '../../hooks/useDocMenu';
+import { useFileDocs } from '../../hooks/useFileDocs';
+import { useFolderMenu } from '../../hooks/useFolderMenu';
 import { folderChain } from '../../lib/folderPath';
 import { folderTint } from '../../lib/tagColors';
 import { pickImportFiles } from '../../lib/docFiles';
 import { folderUrl } from '../../lib/route';
 import { copyText } from '../../lib/clipboard';
 import { relativeTime } from '../../lib/time';
-import type { PageId } from '../../lib/types';
+import type { Folder as FolderData, PageId } from '../../lib/types';
 import { cn } from '../../lib/cn';
 import { useWorkspace } from '../../store/workspace';
+import { SelectionBar } from '../docs/SelectionBar';
+import { useTaskSelection, type TaskSelection } from '../project/useTaskSelection';
+import { DOCS_MIME, DOC_MIME, dragDocs, useRowDrop } from '../sidebar/rowDrag';
 import { Button } from '../ui/Button';
 import { DocIcon } from '../ui/DocIcon';
 import { EmptyState } from '../ui/EmptyState';
 import { IconButton } from '../ui/IconButton';
-import { Menu, type MenuItem } from '../ui/Menu';
+import { ContextMenu, Menu, type MenuItem } from '../ui/Menu';
 import { PAGE_SIZE, Pager, usePaged } from '../ui/Pager';
+import { RowCheck } from '../ui/RowCheck';
+import { RowInput } from '../ui/RowInput';
 
 /** "4 folders · 12 pages", with the halves that are zero left out entirely. */
 function countLine(folders: number, pages: number): string {
@@ -31,29 +38,55 @@ function countLine(folders: number, pages: number): string {
   return parts.join(' · ') || 'Empty';
 }
 
-function Row({ icon, name, meta, onOpen, actions }: {
+function Row({ icon, name, meta, onOpen, actions, sel, id, dropping, box }: {
   icon: React.ReactNode;
   name: string;
   meta: string;
   onOpen: () => void;
-  /** A document's menu. Folders get none — the sidebar owns those. */
-  actions?: MenuItem[];
+  /** Shown on the ⋯ button and on a right-click. */
+  actions: MenuItem[];
+  /** Pages can be picked; `id` is the row's in that selection. */
+  sel?: TaskSelection;
+  id?: string;
+  /** Pages are being held over this row. */
+  dropping?: boolean;
+  /** Drag and drop handlers for the whole row. */
+  box?: HTMLAttributes<HTMLDivElement>;
 }) {
+  const picked = !!id && !!sel?.selected.has(id);
+  const open = (e: MouseEvent) => {
+    if (sel && id && (e.shiftKey || e.metaKey || e.ctrlKey)) sel.onSelect(id, e.shiftKey);
+    else onOpen();
+  };
   return (
     // A menu cannot live inside the row's own <button>, so the row is a box
     // with the button filling it and the menu sitting on top at the end.
-    <div className="group relative flex items-center">
-      <button
-        type="button"
-        onClick={onOpen}
-        className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 pr-9 text-left transition-colors duration-120 hover:bg-hover"
-      >
-        {icon}
-        <span className="min-w-0 flex-1 truncate text-base text-ink">{name}</span>
-        <span className="shrink-0 text-2xs text-faint">{meta}</span>
-        <ChevronRight size={14} className="shrink-0 text-faint opacity-0 transition-opacity duration-120 group-hover:opacity-100" />
-      </button>
-      {actions && (
+    <ContextMenu items={actions}>
+      <div className="group relative flex items-center" {...box}>
+        {sel && id && (
+          <RowCheck
+            checked={picked}
+            always={sel.count > 0}
+            label={`Select ${name}`}
+            className="absolute left-[9px] z-[1] coarse:hidden"
+            onPick={(shift) => sel.onSelect(id, shift)}
+          />
+        )}
+        <button
+          type="button"
+          onClick={open}
+          className={cn(
+            'flex w-full select-none items-center gap-2.5 rounded-md px-2 py-2 pr-9 text-left transition-colors duration-120 hover:bg-hover',
+            picked && 'bg-selected hover:bg-selected',
+            dropping && 'bg-accent-soft hover:bg-accent-soft',
+          )}
+        >
+          {/* The checkbox takes the icon's place while it shows. */}
+          <span className={cn('flex shrink-0', sel && 'group-has-[input:focus-visible]:opacity-0 group-hover:opacity-0 coarse:!opacity-100', sel && sel.count > 0 && 'opacity-0')}>{icon}</span>
+          <span className="min-w-0 flex-1 truncate text-base text-ink">{name}</span>
+          <span className="shrink-0 text-2xs text-faint">{meta}</span>
+          <ChevronRight size={14} className="shrink-0 text-faint opacity-0 transition-opacity duration-120 group-hover:opacity-100" />
+        </button>
         <span className="absolute right-1.5 opacity-0 transition-opacity duration-120 focus-within:opacity-100 group-hover:opacity-100">
           <Menu
             align="end"
@@ -61,14 +94,14 @@ function Row({ icon, name, meta, onOpen, actions }: {
             trigger={<span><IconButton icon={<MoreHorizontal size={16} />} label={`Actions for ${name}`} /></span>}
           />
         </span>
-      )}
-    </div>
+      </div>
+    </ContextMenu>
   );
 }
 
 /** A page in the folder listing, carrying the same menu every other document
  *  row does. The hook is a hook, so the row has to be its own component. */
-function PageRow({ id }: { id: PageId }) {
+function PageRow({ id, sel }: { id: PageId; sel: TaskSelection }) {
   const ws = useWorkspace();
   const page = ws.pages[id];
   const menu = useDocMenu(id);
@@ -80,8 +113,85 @@ function PageRow({ id }: { id: PageId }) {
       meta={relativeTime(page.updatedAt)}
       onOpen={() => ws.select(id)}
       actions={menu}
+      sel={sel}
+      id={id}
+      box={dragDocs(id, sel.ids, sel.clear)}
     />
   );
+}
+
+/** A subfolder in the listing. Renaming swaps the row for its editor, as the
+ *  sidebar does. */
+function FolderRow({ folder }: { folder: FolderData }) {
+  const ws = useWorkspace();
+  const [renaming, setRenaming] = useState(false);
+  const menu = useFolderMenu(folder.id, () => setRenaming(true));
+  const fileDocs = useFileDocs();
+  const drop = useRowDrop({
+    accept: { [DOC_MIME]: 'whole', [DOCS_MIME]: 'whole' },
+    onDrop: (_mime, dragged) => { void fileDocs(dragged.split(','), folder.id); },
+  });
+  const icon = <Folder size={16} className={cn('shrink-0', folderTint(folder.color))} />;
+  if (renaming) {
+    return (
+      <RowInput
+        icon={icon}
+        defaultValue={folder.name}
+        label={`Rename ${folder.name}`}
+        onCommit={async (name) => { await ws.renameFolder(folder.id, name); setRenaming(false); }}
+        onCancel={() => setRenaming(false)}
+      />
+    );
+  }
+  return (
+    <Row
+      icon={icon}
+      name={folder.name}
+      meta={countLine(folder.children.length, folder.documentIds.length)}
+      onOpen={() => ws.openFolder(folder.id)}
+      actions={menu}
+      dropping={!!drop.zone}
+      box={drop.props}
+    />
+  );
+}
+
+/** The folder's name and count: click the name to rename, right-click for the menu. */
+function FolderTitle({ folder, count }: { folder: FolderData; count: string }) {
+  const ws = useWorkspace();
+  const [renaming, setRenaming] = useState(false);
+  const menu = useFolderMenu(folder.id, () => setRenaming(true));
+  const block = (
+    <div className="flex min-w-0 flex-1 items-start gap-3">
+      <FolderOpen size={28} className={cn('mt-1 shrink-0', folderTint(folder.color))} />
+      <div className="min-w-0 flex-1">
+        {renaming ? (
+          <RowInput
+            heading
+            defaultValue={folder.name}
+            label={`Rename ${folder.name}`}
+            onCommit={async (name) => { await ws.renameFolder(folder.id, name); setRenaming(false); }}
+            onCancel={() => setRenaming(false)}
+          />
+        ) : (
+          <h1 className="font-display text-4xl font-semibold tracking-[-0.03em] text-ink">
+            <button
+              type="button"
+              title="Rename"
+              onClick={() => setRenaming(true)}
+              className="-mx-1.5 block max-w-full cursor-text truncate rounded-md px-1.5 text-left transition-colors duration-120 hover:bg-hover"
+            >
+              {folder.name}
+            </button>
+          </h1>
+        )}
+        <p className="mt-0.5 text-sm text-muted">{count}</p>
+      </div>
+    </div>
+  );
+  // Without the menu while typing: a right-click in the field is the browser's
+  // (paste, spelling), and a closing menu cannot take the focus back.
+  return renaming ? block : <ContextMenu items={menu}>{block}</ContextMenu>;
 }
 
 /**
@@ -103,6 +213,9 @@ export function FolderView() {
   // are how a reader gets somewhere smaller.
   const pages = (folder?.documentIds ?? []).map((pid) => ws.pages[pid]).filter(Boolean);
   const paged = usePaged(pages, id, PAGE_SIZE, true);
+  const shownKey = paged.shown.map((p) => p.id).join(',');
+  const shownIds = useMemo(() => (shownKey ? shownKey.split(',') : []), [shownKey]);
+  const sel = useTaskSelection(shownIds);
 
   useEffect(() => {
     if (!copied) return;
@@ -161,11 +274,7 @@ export function FolderView() {
         )}
 
         <div className="flex items-start gap-3">
-          <FolderOpen size={28} className={cn('mt-1 shrink-0', folderTint(folder.color))} />
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate font-display text-4xl font-semibold tracking-[-0.03em] text-ink">{folder.name}</h1>
-            <p className="mt-0.5 text-sm text-muted">{countLine(subfolders.length, pages.length)}</p>
-          </div>
+          <FolderTitle folder={folder} count={countLine(subfolders.length, pages.length)} />
           <IconButton
             icon={<Star size={18} className={cn(folder.favorite && 'fill-amber-400 text-amber-400')} />}
             label={folder.favorite ? 'Remove from Favorites' : 'Add to Favorites'}
@@ -215,20 +324,13 @@ export function FolderView() {
             />
           ) : (
             <>
-              {subfolders.map((f) => (
-                <Row
-                  key={f.id}
-                  icon={<Folder size={16} className={cn('shrink-0', folderTint(f.color))} />}
-                  name={f.name}
-                  meta={countLine(f.children.length, f.documentIds.length)}
-                  onOpen={() => ws.openFolder(f.id)}
-                />
-              ))}
-              {paged.shown.map((p) => <PageRow key={p.id} id={p.id} />)}
+              {subfolders.map((f) => <FolderRow key={f.id} folder={f} />)}
+              {paged.shown.map((p) => <PageRow key={p.id} id={p.id} sel={sel} />)}
             </>
           )}
         </div>
         <Pager paged={paged} onPage={() => scroller.current?.scrollTo({ top: 0 })} />
+        <SelectionBar sel={sel} />
       </motion.div>
     </div>
   );

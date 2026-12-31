@@ -17,6 +17,7 @@ import { cn } from '../../lib/cn';
 import { isBuiltinProp } from '../../lib/builtinProps';
 import type { PropOption, PropRow, PropType, TaskPatch, TaskRow } from '../../lib/tasksApi';
 import { Menu } from '../ui/Menu';
+import { RowCheck } from '../ui/RowCheck';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { PropertyCell } from './props/PropertyCell';
 import { PropChips } from './props/PropChips';
@@ -350,41 +351,6 @@ function TitleCell({ value, wrap, onCommit, onOpen }: {
 
 const input =
   'w-full rounded border border-transparent bg-transparent px-2.5 py-0.5 text-sm text-ink outline-none hover:border-line focus:border-accent focus:bg-canvas';
-
-/**
- * The box that picks a row.
- *
- * A real checkbox, not a styled div: it is announced, it is reachable by Tab,
- * and Space works on it without a line of code. `onPick` carries the shift key
- * because a range is what a shift-click means everywhere else.
- *
- * Hidden until the row is hovered or something is already picked — a column of
- * empty boxes down the left of every table is a permanent invitation to a
- * gesture almost nobody is making.
- */
-function RowCheck({ checked, label, always, className, onPick }: {
-  checked: boolean;
-  label: string;
-  always?: boolean;
-  className?: string;
-  onPick: (shift: boolean) => void;
-}) {
-  return (
-    <input
-      type="checkbox"
-      checked={checked}
-      aria-label={label}
-      onChange={() => { /* onClick owns it: only the click knows about shift. */ }}
-      onClick={(e) => { e.stopPropagation(); onPick(e.shiftKey); }}
-      className={cn(
-        'h-3.5 w-3.5 shrink-0 cursor-pointer accent-accent-strong transition-opacity',
-        'focus-visible:opacity-100 group-hover:opacity-100',
-        checked || always ? 'opacity-100' : 'opacity-0',
-        className,
-      )}
-    />
-  );
-}
 
 /** Dense editable grid. Every field writes straight through on change. */
 export function TaskTable({

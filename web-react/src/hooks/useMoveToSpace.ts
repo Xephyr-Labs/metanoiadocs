@@ -18,16 +18,18 @@ export const SpaceMenuIcon = (space: { id: string; name: string }) =>
  * the whole tree, pages you cannot see included, so a bare "are you sure"
  * would hide the one thing worth knowing.
  */
-export async function confirmSpaceMove(type: MoveType, id: string, space: SpaceRow): Promise<boolean> {
+export async function confirmSpaceMove(type: MoveType, id: string | string[], space: SpaceRow): Promise<boolean> {
   let summary: string;
   try {
-    const preview = await spacesApi.movePreview(type, id, space.id);
+    const previews = await Promise.all([id].flat().map((each) => spacesApi.movePreview(type, each, space.id)));
     // The server would refuse it; say why now rather than after a confirm.
-    if (preview.owned) {
+    if (previews.some((p) => p.owned)) {
       toast('Move the database instead');
       return false;
     }
-    summary = moveSummary(preview);
+    summary = moveSummary(previews.reduce((a, b) => ({
+      docs: a.docs + b.docs, folders: a.folders + b.folders, projects: a.projects + b.projects, hidden: a.hidden || b.hidden,
+    })));
   } catch (e) {
     toast(e instanceof Error ? e.message : 'Could not move that.');
     return false;

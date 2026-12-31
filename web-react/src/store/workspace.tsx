@@ -175,7 +175,7 @@ interface WorkspaceState {
   /** A design is a page that opens on the canvas. Same everything else. */
   createDesign: (spaceId?: string) => Promise<PageId | null>;
   designIds: PageId[];
-  movePage: (id: PageId, folderId: string | null) => Promise<void>;
+  movePage: (id: PageId | PageId[], folderId: string | null) => Promise<void>;
   createChildPage: (parentId: PageId) => Promise<PageId | null>;
   reorderPage: (dragId: PageId, targetId: PageId, place: 'before' | 'after') => Promise<void>;
   linkPage: (parentId: PageId, childId: PageId) => Promise<void>;
@@ -879,8 +879,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
   }, [refreshSpaces, switchSpace, openHome]);
 
-  const movePage = useCallback(async (id: PageId, folderId: string | null) => {
-    await docsApi.patch(id, { folderId }).catch((e) => toast(e instanceof Error ? e.message : 'Could not move that page.'));
+  const movePage = useCallback(async (id: PageId | PageId[], folderId: string | null) => {
+    const ids = [id].flat();
+    const failed: unknown[] = [];
+    // One at a time: a refused page must not stop the rest.
+    for (const each of ids) await docsApi.patch(each, { folderId }).catch((e) => failed.push(e));
+    if (failed.length) {
+      const why = failed[0] instanceof Error ? failed[0].message : 'Could not move that page.';
+      toast(ids.length > 1 ? `${failed.length} of ${ids.length} pages did not move: ${why}` : why);
+    }
     // The refresh runs either way: it is what puts the row back if the move failed.
     await refresh();
   }, [refresh]);

@@ -12,6 +12,8 @@ interface Props {
   label: string;
   /** Tree depth; matches the 16px-per-level indent of the rows around it. */
   depth?: number;
+  /** Typed over a page's title: heading-sized, with no icon slot or indent. */
+  heading?: boolean;
   /** Rejecting keeps the editor open with the message and the typed text. */
   onCommit: (value: string) => void | Promise<unknown>;
   onCancel: () => void;
@@ -23,7 +25,7 @@ interface Props {
  * out to a browser dialog. Enter or blur commits, Escape cancels, and an empty
  * value cancels rather than saving a blank name.
  */
-export function RowInput({ icon, defaultValue = '', placeholder, label, depth = 0, onCommit, onCancel }: Props) {
+export function RowInput({ icon, defaultValue = '', placeholder, label, depth = 0, heading, onCommit, onCancel }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -59,11 +61,11 @@ export function RowInput({ icon, defaultValue = '', placeholder, label, depth = 
   };
 
   return (
-    <div className="pr-1" style={{ paddingLeft: 8 + depth * 16 }}>
-      <div className="flex h-8 items-center">
-        <span className="mr-1.5 flex h-5 w-5 shrink-0 items-center justify-center text-faint">
+    <div className={cn(!heading && 'pr-1')} style={heading ? undefined : { paddingLeft: 8 + depth * 16 }}>
+      <div className={cn('flex items-center', !heading && 'h-8')}>
+        {!heading && <span className="mr-1.5 flex h-5 w-5 shrink-0 items-center justify-center text-faint">
           {busy ? <Loader2 size={14} className="animate-spin" /> : icon}
-        </span>
+        </span>}
         <input
           ref={inputRef}
           autoFocus
@@ -78,10 +80,10 @@ export function RowInput({ icon, defaultValue = '', placeholder, label, depth = 
             if (e.key === 'Escape') { e.stopPropagation(); cancel(); }
           }}
           onBlur={(e) => commit(e.target.value)}
-          className={cn(field, 'h-7 min-w-0 flex-1 px-1.5 text-base', error && 'ring-danger-strong focus:ring-danger-strong')}
+          className={cn(field, 'h-7 min-w-0 flex-1 px-1.5 text-base', heading && '-ml-1.5 h-auto font-display text-4xl font-semibold tracking-[-0.03em]', error && 'ring-danger-strong focus:ring-danger-strong')}
         />
       </div>
-      {error && <p role="alert" className="pb-1 pl-7 text-2xs text-danger-strong">{error}</p>}
+      {error && <p role="alert" className={cn('pb-1 text-2xs text-danger-strong', !heading && 'pl-7')}>{error}</p>}
     </div>
   );
 }

@@ -1,6 +1,7 @@
+import * as CM from '@radix-ui/react-context-menu';
 import * as DM from '@radix-ui/react-dropdown-menu';
 import { Check, ChevronRight } from 'lucide-react';
-import type { ComponentType, MouseEvent, ReactNode } from 'react';
+import type { ComponentType, ReactNode, SyntheticEvent } from 'react';
 import { cn } from '../../lib/cn';
 
 export interface MenuItem {
@@ -44,7 +45,7 @@ const itemCls = (danger?: boolean) =>
  * capping to that and scrolling the overflow keeps every row reachable, whether
  * the trigger sits at the top of the sidebar or the bottom. */
 const surfaceCls =
-  'scrollarea z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto ' +
+  'scrollarea z-50 max-h-[var(--radix-dropdown-menu-content-available-height,var(--radix-context-menu-content-available-height))] overflow-y-auto ' +
   'rounded-lg border border-line bg-canvas p-1 shadow-pop animate-scale-in';
 
 /**
@@ -61,36 +62,42 @@ const surfaceCls =
  * Stopped once here rather than in the eight callers, because the rows are
  * right to be clickable and the menu is the thing that does not belong to them.
  */
-const swallowClick = (e: MouseEvent) => e.stopPropagation();
+const stop = (e: SyntheticEvent) => e.stopPropagation();
+/** A right-click or a long press in here would open the row's own menu on top. */
+const swallow = { onClick: stop, onContextMenu: stop, onPointerDown: stop };
 
-function Rows({ items }: { items: MenuItem[] }) {
+/** The two Radix menus share their parts, so one set of rows draws both. */
+type Kit = typeof DM | typeof CM;
+
+function Rows({ items, kit }: { items: MenuItem[]; kit: Kit }) {
+  const M = kit as typeof DM;
   return (
     <>
       {items.map((it, i) => (
         <div key={it.label + i}>
-          {it.separatorBefore && <DM.Separator className="my-1 h-px bg-line" />}
+          {it.separatorBefore && <M.Separator className="my-1 h-px bg-line" />}
           {it.items?.length ? (
-            <DM.Sub>
-              <DM.SubTrigger className={itemCls(it.danger)}>
+            <M.Sub>
+              <M.SubTrigger className={itemCls(it.danger)}>
                 {it.icon && <it.icon size={16} strokeWidth={1.75} className="shrink-0 opacity-80" />}
                 <span className="flex-1 truncate">{it.label}</span>
                 <ChevronRight size={14} className="shrink-0 text-faint" />
-              </DM.SubTrigger>
-              <DM.Portal>
-                <DM.SubContent
+              </M.SubTrigger>
+              <M.Portal>
+                <M.SubContent
                   sideOffset={2}
                   alignOffset={-4}
                   collisionPadding={8}
                   style={{ width: 220 }}
                   className={surfaceCls}
-                  onClick={swallowClick}
+                  {...swallow}
                 >
-                  <Rows items={it.items} />
-                </DM.SubContent>
-              </DM.Portal>
-            </DM.Sub>
+                  <Rows items={it.items} kit={kit} />
+                </M.SubContent>
+              </M.Portal>
+            </M.Sub>
           ) : (
-            <DM.Item
+            <M.Item
               className={itemCls(it.danger)}
               role={it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
               aria-checked={it.checked}
@@ -104,7 +111,7 @@ function Rows({ items }: { items: MenuItem[] }) {
               <span className="flex-1 truncate">{it.label}</span>
               {it.shortcut && <span className="text-2xs text-faint">{it.shortcut}</span>}
               {it.checked && <Check size={14} className="shrink-0 text-accent-strong" />}
-            </DM.Item>
+            </M.Item>
           )}
         </div>
       ))}
@@ -127,11 +134,34 @@ export function Menu({ trigger, items, align = 'start', side = 'bottom', width =
           collisionPadding={8}
           style={{ width }}
           className={surfaceCls}
-          onClick={swallowClick}
+          {...swallow}
         >
-          <Rows items={items} />
+          <Rows items={items} kit={DM} />
         </DM.Content>
       </DM.Portal>
     </DM.Root>
+  );
+}
+
+/** The same rows on a right-click (or a long press). `children` is the one
+ *  element that answers to it, and has to take a ref and DOM props. */
+export function ContextMenu({ children, items }: { children: ReactNode; items: MenuItem[] }) {
+  return (
+    <CM.Root>
+      <CM.Trigger asChild>{children}</CM.Trigger>
+      <CM.Portal>
+        <CM.Content
+          collisionPadding={8}
+          style={{ width: 220 }}
+          className={surfaceCls}
+          {...swallow}
+          // Rename opens a field that is focused before the menu has gone;
+          // handing focus back would blur it, and a blur ends the edit.
+          onCloseAutoFocus={(e) => { if (document.activeElement instanceof HTMLInputElement) e.preventDefault(); }}
+        >
+          <Rows items={items} kit={CM} />
+        </CM.Content>
+      </CM.Portal>
+    </CM.Root>
   );
 }
