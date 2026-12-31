@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { click, prune, range, toggle } from './selection';
+import { click, prune, range, toggle, withoutNested } from './selection';
 
 const ids = ['a', 'b', 'c', 'd', 'e'];
 
@@ -64,5 +64,18 @@ describe('prune', () => {
   it('hands back the same set when nothing changed, so nothing re-renders', () => {
     const set = new Set(['a', 'b']);
     expect(prune(set, ids)).toBe(set);
+  });
+});
+
+describe('withoutNested', () => {
+  const parents: Record<string, string | null> = { a: null, b: 'a', c: 'b', d: null, x: 'y', y: 'x' };
+  const parentOf = (id: string) => parents[id];
+
+  it('leaves out a page travelling inside another picked one, however deep', () => {
+    expect(withoutNested(['c', 'a', 'd'], parentOf)).toEqual(['a', 'd']);
+  });
+
+  it('keeps a sub-page picked on its own, and ends on a cycle', () => {
+    expect(withoutNested(['c', 'x'], parentOf)).toEqual(['c', 'x']);
   });
 });

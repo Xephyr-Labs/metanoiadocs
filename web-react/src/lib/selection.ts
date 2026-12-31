@@ -57,3 +57,17 @@ export function prune(selected: ReadonlySet<string>, ids: readonly string[]): Se
   const next = new Set([...selected].filter((id) => live.has(id)));
   return next.size === selected.size ? (selected as Set<string>) : next;
 }
+
+/** `ids` without any whose ancestor is also there: a page brings its sub-pages
+ *  along when it moves, and moving them by name would un-nest them. */
+export function withoutNested(ids: readonly string[], parentOf: (id: string) => string | null | undefined): string[] {
+  const picked = new Set(ids);
+  return ids.filter((id) => {
+    const seen = new Set([id]);
+    for (let up = parentOf(id); up && !seen.has(up); up = parentOf(up)) {
+      if (picked.has(up)) return false;
+      seen.add(up);
+    }
+    return true;
+  });
+}

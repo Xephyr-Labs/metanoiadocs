@@ -4,6 +4,9 @@ import { dropZone, type DropZone } from '../../lib/reorder';
 /** What a dragged sidebar row is. Two mime types rather than one payload with a
  *  kind field, so a row can accept pages without ever accepting folders. */
 export const DOC_MIME = 'application/x-metanoia-document';
+/** Several pages at once, comma-joined. Its own type, so a row that places one
+ *  page (nest, reorder) refuses a handful instead of taking only the first. */
+export const DOCS_MIME = 'application/x-metanoia-documents';
 export const FOLDER_MIME = 'application/x-metanoia-folder';
 /** A space's header, dragged to reorder the sidebar's spaces. */
 
@@ -24,6 +27,25 @@ export function dragSource(mime: string, id: string) {
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData(mime, id);
     },
+  };
+}
+
+/** `dragSource` for a page in a list with a selection: a picked row brings every
+ *  picked page, an unpicked one travels alone. */
+export function dragDocs(id: string, picked: string[] = [], onMoved?: () => void) {
+  if (picked.length < 2 || !picked.includes(id)) return dragSource(DOC_MIME, id);
+  return {
+    ...dragSource(DOCS_MIME, picked.join(',')),
+    onDragStartCapture: (e: DragEvent) => {
+      // The browser would draw the one row under the pointer; say how many.
+      const badge = document.createElement('div');
+      badge.textContent = `${picked.length} pages`;
+      badge.className = 'fixed -top-20 left-0 rounded-md bg-accent px-2.5 py-1 text-sm font-medium text-white';
+      document.body.append(badge);
+      e.dataTransfer.setDragImage(badge, -8, -8);
+      setTimeout(() => badge.remove());
+    },
+    onDragEnd: (e: DragEvent) => { if (e.dataTransfer.dropEffect !== 'none') onMoved?.(); },
   };
 }
 

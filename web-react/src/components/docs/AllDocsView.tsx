@@ -23,7 +23,11 @@ import { PageIcon } from '../ui/PageIcon';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { SpaceChip } from '../spaces/SpaceChip';
 import { inSpacePick, type SpaceFilter } from '../../lib/spaceTree';
+import { RowCheck } from '../ui/RowCheck';
 import { pageFrame, pageTitle } from '../ui/styles';
+import { useTaskSelection, type TaskSelection } from '../project/useTaskSelection';
+import { dragDocs } from '../sidebar/rowDrag';
+import { SelectionBar } from './SelectionBar';
 
 type Sort = 'updated' | 'title' | 'folder';
 type Scope = 'all' | 'mine' | 'unfiled';
@@ -96,6 +100,9 @@ export function AllDocsView() {
 
   const scroller = useRef<HTMLDivElement>(null);
   const paged = usePaged(rows, `${query}|${sort}|${scope}|${spaces}`, PAGE_SIZE, true);
+  const shownKey = paged.shown.map((p) => p.id).join(',');
+  const shownIds = useMemo(() => (shownKey ? shownKey.split(',') : []), [shownKey]);
+  const sel = useTaskSelection(shownIds);
 
   return (
     <div data-view-scroll ref={scroller} className="scrollarea h-full overflow-y-auto bg-canvas">
@@ -180,31 +187,51 @@ export function AllDocsView() {
           />
         ) : (
           <div className="rounded-lg border border-line">
-            {paged.shown.map((p) => <DocRow key={p.id} page={p} />)}
+            {paged.shown.map((p) => <DocRow key={p.id} page={p} sel={sel} />)}
           </div>
         )}
 
         <Pager paged={paged} onPage={() => scroller.current?.scrollTo({ top: 0 })} />
+        <SelectionBar sel={sel} />
       </div>
     </div>
   );
 }
 
-export function DocRow({ page }: { page: Page }) {
+export function DocRow({ page, sel }: { page: Page; sel?: TaskSelection }) {
   const ws = useWorkspace();
   const menu = useDocMenu(page.id);
   const path = page.folderId
     ? folderChain(ws.folders, page.folderId).map((f) => f.name).join(' / ')
     : '';
+  const picked = !!sel?.selected.has(page.id);
 
   return (
-    <div className="group/row relative flex items-center border-b border-line last:border-0">
+    <div {...dragDocs(page.id, sel?.ids, sel?.clear)} className="group group/row relative flex items-center border-b border-line last:border-0">
+      {sel && (
+        <RowCheck
+          checked={picked}
+          always={sel.count > 0}
+          label={`Select ${page.title || 'Untitled'}`}
+          className="absolute left-[13px] z-[1] coarse:hidden"
+          onPick={(shift) => sel.onSelect(page.id, shift)}
+        />
+      )}
       <button
         type="button"
-        onClick={() => ws.select(page.id)}
-        className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2.5 pr-9 text-left transition-colors duration-120 hover:bg-hover"
+        onClick={(e) => {
+          if (sel && (e.shiftKey || e.metaKey || e.ctrlKey)) sel.onSelect(page.id, e.shiftKey);
+          else ws.select(page.id);
+        }}
+        className={cn(
+          'flex min-w-0 flex-1 select-none items-center gap-2.5 px-3 py-2.5 pr-9 text-left transition-colors duration-120 hover:bg-hover',
+          picked && 'bg-selected hover:bg-selected',
+        )}
       >
-        <PageIcon icon={page.icon} size={16} />
+        {/* The checkbox takes the icon's place while it shows. */}
+        <span className={cn('flex shrink-0', sel && 'group-has-[input:focus-visible]:opacity-0 group-hover:opacity-0 coarse:!opacity-100', sel && sel.count > 0 && 'opacity-0')}>
+          <PageIcon icon={page.icon} size={16} />
+        </span>
         <span className="min-w-0 flex-1 truncate text-sm text-ink">{page.title || 'Untitled'}</span>
         {page.tags.slice(0, 3).map((t) => (
           <span key={t.id} className={cn('hidden shrink-0 rounded px-1.5 py-0.5 text-2xs sm:inline', swatch(t.color).chip)}>
