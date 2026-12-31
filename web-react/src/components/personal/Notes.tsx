@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Trash2, Archive, ArchiveRestore, ArrowUpRight, Pin, Check, CheckSquare, LayoutGrid, List, ListChecks, Lock, Search, Square, Star, StickyNote, X } from 'lucide-react';
 import { docsApi } from '../../lib/docsApi';
 import { MOD_LABEL } from '../../lib/hotkeys';
+import { inCurrentSpace } from '../../lib/spaceTree';
 import { relativeTime } from '../../lib/time';
 import { toast } from '../../lib/toast';
 import { useAuth } from '../../store/auth';
@@ -147,7 +148,7 @@ function Notebook({ storageKey, quick }: { storageKey: string; quick: boolean })
     requestAnimationFrame(() => el.setSelectionRange(start + replacement.length, start + replacement.length));
   }
 
-  const notes = Object.values(ws.pages).filter(p => p.spaceId === ws.currentSpaceId && p.noteExcerpt !== undefined);
+  const notes = Object.values(ws.pages).filter(p => inCurrentSpace(p.spaceId, ws.currentSpaceId, ws.spaces) && p.noteExcerpt !== undefined);
   const color = draftColor ?? papers[notes.length % papers.length];
   useEffect(() => {
     try {
@@ -272,6 +273,7 @@ function Notebook({ storageKey, quick }: { storageKey: string; quick: boolean })
         {['All notes', 'Favorites', 'Archive'].map((label, i) => <button key={label} aria-pressed={archive ? i === 2 : i === Number(favorites)}
           className="mn-hit border-b-2 border-transparent py-2 text-sm font-medium text-muted hover:text-ink aria-pressed:border-accent aria-pressed:text-ink"
           onClick={() => { setFavorites(i === 1); setArchive(i === 2); }}>{label} <span className="text-2xs text-muted">{i === 2 ? notes.length - active.length : i ? active.filter(p => p.favorite).length : active.length}</span></button>)}
+        <Button variant="ghost" size="sm" className="ml-auto" leftIcon={<Trash2 size={14} />} onClick={() => ws.setTrashOpen(true)}>Trash</Button>
       </div>
       {archive && <p className="mb-4 text-sm text-muted">Archived notes are hidden on this device only.</p>}
       <div ref={list}>
@@ -286,7 +288,8 @@ function Notebook({ storageKey, quick }: { storageKey: string; quick: boolean })
           <div className={tiles ? 'note-columns' : 'mx-auto max-w-3xl'}>
         {items.map(p => {
           const excerpt = p.noteExcerpt ?? '';
-          const text = excerpt.split('\n')[0] === p.title ? excerpt.slice(p.title.length).trimStart() : excerpt;
+          const [first, ...rest] = excerpt.split('\n');
+          const text = first.replace(/^#{1,6} +/, '').trim() === p.title ? rest.join('\n').trimStart() : excerpt;
           const paper = paperFor(p.id, p.noteColor);
           return <div key={p.id} draggable={tiles} onDragStart={e => {
               drag.current = p.id;
@@ -306,7 +309,7 @@ function Notebook({ storageKey, quick }: { storageKey: string; quick: boolean })
               <strong className="line-clamp-2 w-full pr-7 text-md font-semibold leading-snug tracking-[-0.015em]">{p.title}</strong>
               {text && <Preview text={text} />}
               {!!p.tags.length && <span className="mt-2 text-xs text-muted">{p.tags.map(t => '#' + t.name).join(' ')}</span>}
-              <span className="mt-auto pr-16 pt-6 text-xs text-muted">
+              <span className="mt-auto pb-8 pt-3 text-xs md:pb-0 md:pr-24 md:pt-6 text-muted">
                 {p.visibility === 'team' ? 'Team · ' : p.shared ? 'Link shared · ' : ''}{relativeTime(p.updatedAt)}
               </span>
             </button>
@@ -316,6 +319,8 @@ function Notebook({ storageKey, quick }: { storageKey: string; quick: boolean })
             <IconButton className="absolute bottom-0 right-12 md:bottom-1.5 md:right-10" label={(archive ? 'Restore ' : 'Archive ') + p.title}
               icon={archive ? <ArchiveRestore size={16} /> : <Archive size={16} />}
               onClick={() => arrange({ archived: archive ? board.archived.filter(id => id !== p.id) : [...board.archived, p.id] })} />
+            {p.role === 'owner' && <IconButton className="absolute bottom-0 right-[92px] md:bottom-1.5 md:right-[72px]" tone="danger" label={'Move ' + p.title + ' to Trash'}
+              icon={<Trash2 size={16} />} onClick={() => ws.deletePage(p.id)} />}
             <NoteColor title={p.title} color={paper} onChange={value => ws.setNoteColor(p.id, value)} />
           </div>;
         })}
@@ -330,7 +335,7 @@ function Notebook({ storageKey, quick }: { storageKey: string; quick: boolean })
         <Button variant="ghost" onClick={closeEditor} leftIcon={<X size={16} />}>Done</Button>
         <div className="min-w-0 flex-1"><TagChips page={current} compact /></div>
         {current.role === 'owner' && <IconButton label="Move note to trash" tone="danger" icon={<Trash2 size={16} />}
-          onClick={() => { if (confirm('Move this note and its page to Trash?')) { ws.deletePage(current.id); closeEditor(); } }} />}
+          onClick={() => { ws.deletePage(current.id); closeEditor(); }} />}
         <Button onClick={() => ws.select(current.id)} leftIcon={<ArrowUpRight size={16} />}>Open as page</Button>
       </div>
       <div className="scrollarea min-h-0 flex-1 overflow-auto">

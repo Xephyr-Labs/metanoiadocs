@@ -914,7 +914,7 @@ async function createDocRow({ title, icon, userId, folderId, visibility, kind, c
       await client.query('INSERT INTO doc_states (doc_id, state) VALUES ($1, $2)', [id, state]);
       await client.query('UPDATE docs SET search_text = $1 WHERE id = $2', [extractText(state).text.slice(0, 100000), id]);
     } else if (content) {
-      state = Buffer.from(buildDocState(title, content, links.resolve));
+      state = Buffer.from(buildDocState(title, content, links.resolve, { note: isNote }));
       await client.query('INSERT INTO doc_states (doc_id, state) VALUES ($1, $2)', [id, state]);
       await client.query('UPDATE docs SET search_text = $1 WHERE id = $2', [content.slice(0, 100000), id]);
     }

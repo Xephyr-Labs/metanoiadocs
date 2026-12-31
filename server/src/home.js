@@ -129,6 +129,8 @@ export function registerHomeRoutes(app, { requireUser, wrap }) {
             -- A task's page lives behind its row (see tasks.js); opening the row
             -- creates it, which is not the same as working on a document.
             AND d.kind IS DISTINCT FROM 'task'
+            -- My own loose notes live on the Notes board (onlyInNotes in the web app).
+            AND NOT (d.is_note AND d.created_by = $1 AND d.visibility = 'private' AND d.folder_id IS NULL AND d.parent_id IS NULL)
           -- What I opened, newest first (not doc_editors: a rename or a move
             -- into a folder bumps that without anyone working on the page); the team's latest edits
             -- only fill the row after that (an agent saving forty pages a day

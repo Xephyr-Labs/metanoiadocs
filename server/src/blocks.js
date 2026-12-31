@@ -283,8 +283,9 @@ const PANEL_ALIASES = {
 const CALLOUT_EMOJI = '😀';
 const PANEL_RE = new RegExp(`^>\\s?\\[!(${Object.keys(PANEL_ALIASES).join('|')})(?:\\s+([^\\]\\s]+))?\\]\\s*(.*)$`, 'i');
 
-/** Markdown → flat block descriptors (block-level structure; inline text is literal). */
-export function parseMarkdown(md) {
+/** Markdown → flat block descriptors (block-level structure; inline text is literal).
+ *  `breaks` keeps each typed line a paragraph of its own instead of joining wrapped lines. */
+export function parseMarkdown(md, { breaks = false } = {}) {
   const lines = String(md || '').replace(/\r\n/g, '\n').split('\n');
   const out = [];
   // Whether the previous line was blank — i.e. whether the next text line
@@ -384,7 +385,7 @@ export function parseMarkdown(md) {
     const prev = out[out.length - 1];
     if (!blank && prev) {
       // A lazy continuation (no `>`) of a quote's last line joins that line.
-      const continuesParagraph = prev.flavour === 'affine:paragraph' && (prev.type === 'text' || prev.type === 'quote');
+      const continuesParagraph = !breaks && prev.flavour === 'affine:paragraph' && (prev.type === 'text' || prev.type === 'quote');
       // An indented run-on under a list item belongs to that item, not after it.
       const continuesList = prev.flavour === 'affine:list' && /^\s\s+\S/.test(line);
       if (continuesParagraph || continuesList) { prev.text = `${prev.text} ${line.trim()}`; continue; }
@@ -640,16 +641,18 @@ function makeSurface(blocks) {
 /**
  * Full doc from scratch: page → surface + note → content blocks. Returns a
  * Uint8Array state. `resolveLink(key)` turns a `[[key]]` in the markdown into a
- * page reference; omit it and `[[key]]` stays literal text.
+ * page reference; omit it and `[[key]]` stays literal text. `note` is for a
+ * quick note: typed line by line, with its first line as the title.
  */
-export function buildDocState(title, markdown, resolveLink) {
+export function buildDocState(title, markdown, resolveLink, { note = false } = {}) {
   const doc = new Y.Doc();
   const blocks = doc.getMap('blocks');
   const pending = [];
-  const descs = parseMarkdown(markdown);
+  const descs = parseMarkdown(markdown, { breaks: note });
   // Drop a leading heading that just repeats the title — the page title already
   // renders it, so keeping it would duplicate the title in the body.
-  if (descs.length && descs[0].flavour === 'affine:paragraph' && /^h[1-6]$/.test(descs[0].type || '')
+  if (descs.length && descs[0].flavour === 'affine:paragraph'
+      && (/^h[1-6]$/.test(descs[0].type || '') || (note && descs[0].type === 'text'))
       && String(title || '').trim() && (descs[0].text || '').trim() === String(title).trim()) {
     descs.shift();
   }

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { spaceOf } from '../../lib/spaceTree';
 import { spacesApi, type SpaceMember } from '../../lib/spacesApi';
 import { useWorkspace } from '../../store/workspace';
+import { onlyInNotes } from '../../lib/notes';
 import { DocRow } from '../docs/AllDocsView';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
@@ -39,7 +40,7 @@ export function SpaceView() {
     return {
       pinnedPages: pages.filter((p) => p.pinned),
       pinnedFolders: Object.values(ws.folders).filter((f) => here(f.spaceId) && f.pinned),
-      recent: [...pages].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 10),
+      recent: pages.filter((p) => !onlyInNotes(p)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 10),
     };
   }, [ws.pages, ws.folders, ws.spaces, id]);
 
